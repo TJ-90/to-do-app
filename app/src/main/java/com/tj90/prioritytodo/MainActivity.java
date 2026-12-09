@@ -415,6 +415,8 @@ public final class MainActivity extends Activity {
 
     private static final int SHADOW_COLOR = 0x33000000;
     private static final float PRESS_SCALE = 0.96f;
+    /** Row padding plus the 20dp lead plus its gap: where option text starts. */
+    private static final int OPTION_TEXT_INSET = 14 + 20 + 14;
     private static final float RING_POP_SCALE = 1.25f;
     private static final int DOCK_HEIGHT = 52;
     private static final int DOCK_BOTTOM = 16;
@@ -526,6 +528,18 @@ public final class MainActivity extends Activity {
         card.setBackground(cardBackground(Design.Radius.CARD));
         card.setClipToOutline(true);
         return card;
+    }
+
+    /** The 36x5dp handle at the top of a sheet. */
+    private View grabber() {
+        View grip = new View(this);
+        grip.setBackground(rounded(PriorityPalette.withAlpha(palette.sub, 0x4D), Design.Radius.PILL));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(36), dp(5));
+        params.gravity = Gravity.CENTER_HORIZONTAL;
+        params.topMargin = dp(2);
+        params.bottomMargin = dp(12);
+        grip.setLayoutParams(params);
+        return grip;
     }
 
     /**
@@ -723,13 +737,7 @@ public final class MainActivity extends Activity {
         float r = dp(Design.Radius.SHEET);
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         panel.setBackground(bg);
-        View grip = new View(this);
-        grip.setBackground(rounded(palette.line, Design.Radius.PILL));
-        LinearLayout.LayoutParams gripParams = new LinearLayout.LayoutParams(dp(36), dp(4));
-        gripParams.gravity = Gravity.CENTER_HORIZONTAL;
-        gripParams.topMargin = dp(2);
-        gripParams.bottomMargin = dp(12);
-        panel.addView(grip, gripParams);
+        panel.addView(grabber());
         TextView heading = text(title, Design.Type.HEADLINE, palette.ink);
         heading.setPadding(dp(16), 0, dp(16), dp(10));
         panel.addView(heading, matchWrap(0, 0, 0, 0));
@@ -764,9 +772,6 @@ public final class MainActivity extends Activity {
         LinearLayout row = horizontal();
         row.setMinimumHeight(dp(52));
         row.setPadding(dp(14), 0, dp(14), 0);
-        if (selected) {
-            row.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
-        }
         if (lead != null) {
             LinearLayout.LayoutParams leadParams = new LinearLayout.LayoutParams(dp(20), dp(20));
             leadParams.gravity = Gravity.CENTER_VERTICAL;
@@ -795,6 +800,19 @@ public final class MainActivity extends Activity {
         return row;
     }
 
+    /** Stack option rows with a hairline between them, inset to the text edge. */
+    private void addOptionRow(LinearLayout options, View row) {
+        if (options.getChildCount() > 0) {
+            View separator = new View(this);
+            separator.setBackgroundColor(palette.line);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+            params.leftMargin = dp(OPTION_TEXT_INSET);
+            options.addView(separator, params);
+        }
+        options.addView(row, matchWrap(0, 0, 0, 0));
+    }
+
     private void showNavigationLists() {
         LinearLayout options = vertical();
         Dialog dialog = sheetDialog("Lists", options);
@@ -803,15 +821,15 @@ public final class MainActivity extends Activity {
             View lead = "All".equals(name)
                     ? glyphView(Glyph.LIST, 20, selected ? palette.info : palette.sub)
                     : dot(9, selected ? palette.info : palette.sub, !selected);
-            options.addView(optionRow(name, catCount(name), selected, lead, () -> {
+            addOptionRow(options, optionRow(name, catCount(name), selected, lead, () -> {
                 dialog.dismiss();
                 selectNavigationList(name);
-            }), matchWrap(0, 0, 0, 2));
+            }));
         }
-        options.addView(optionRow("New list", 0, false, glyphView(Glyph.PLUS, 20, palette.info), () -> {
+        addOptionRow(options, optionRow("New list", 0, false, glyphView(Glyph.PLUS, 20, palette.info), () -> {
             dialog.dismiss();
             showCreateListForNavigation();
-        }), matchWrap(0, 0, 0, 0));
+        }));
         showSheetDialog(dialog);
     }
 
@@ -2868,13 +2886,7 @@ public final class MainActivity extends Activity {
     }
 
     private void buildSheetContent(LinearLayout content) {
-        View grip = new View(this);
-        grip.setBackground(rounded(palette.line, Design.Radius.PILL));
-        LinearLayout.LayoutParams gripParams = new LinearLayout.LayoutParams(dp(36), dp(4));
-        gripParams.gravity = Gravity.CENTER_HORIZONTAL;
-        gripParams.topMargin = dp(2);
-        gripParams.bottomMargin = dp(12);
-        content.addView(grip, gripParams);
+        content.addView(grabber());
 
         LinearLayout titleRow = horizontal();
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -2903,9 +2915,7 @@ public final class MainActivity extends Activity {
         Design.Type.BODY.apply(sheetInput);
         sheetInput.setTextColor(palette.ink);
         sheetInput.setHintTextColor(palette.sub);
-        GradientDrawable inputBg = rounded(palette.bg, Design.Radius.CONTROL);
-        inputBg.setStroke(Math.max(1, dp(1)), palette.line);
-        sheetInput.setBackground(inputBg);
+        sheetInput.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         sheetInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
@@ -3025,7 +3035,7 @@ public final class MainActivity extends Activity {
         notesInput.setTextColor(palette.ink);
         notesInput.setHintTextColor(palette.sub);
         notesInput.setPadding(dp(15), dp(12), dp(15), dp(12));
-        notesInput.setBackground(rounded(palette.bg, Design.Radius.CONTROL));
+        notesInput.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         notesInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
@@ -3065,7 +3075,7 @@ public final class MainActivity extends Activity {
 
         chipsContainer = vertical();
         chipsContainer.setPadding(dp(10), dp(10), dp(10), dp(10));
-        chipsContainer.setBackground(rounded(palette.bg, Design.Radius.CONTROL));
+        chipsContainer.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         content.addView(chipsContainer, matchWrap(0, 8, 0, 0));
 
         if ("edit".equals(sheetMode)) {
@@ -3081,7 +3091,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout buildSheetActions() {
         LinearLayout actions = horizontal();
-        TextView cancel = text("Cancel", Design.Type.HEADLINE, palette.sub);
+        TextView cancel = text("Cancel", Design.Type.BODY_STRONG, palette.sub);
         cancel.setGravity(Gravity.CENTER);
         cancel.setMinHeight(dp(50));
         cancel.setPadding(dp(18), 0, dp(18), 0);
@@ -3139,18 +3149,18 @@ public final class MainActivity extends Activity {
             View lead = category == null
                     ? glyphView(Glyph.CLOSE, 18, palette.sub)
                     : dot(9, selected ? palette.info : palette.sub, !selected);
-            options.addView(optionRow(label, category == null ? 0 : catCount(category), selected, lead, () -> {
+            addOptionRow(options, optionRow(label, category == null ? 0 : catCount(category), selected, lead, () -> {
                 dialog.dismiss();
                 Design.Haptic.TICK.perform(listPill);
                 draftCategory = category;
                 styleListPill();
                 listPill.announceForAccessibility("Moved to " + label);
-            }), matchWrap(0, 0, 0, 2));
+            }));
         }
-        options.addView(optionRow("New list", 0, false, glyphView(Glyph.PLUS, 20, palette.info), () -> {
+        addOptionRow(options, optionRow("New list", 0, false, glyphView(Glyph.PLUS, 20, palette.info), () -> {
             dialog.dismiss();
             showCreateListForTask();
-        }), matchWrap(0, 0, 0, 0));
+        }));
         showSheetDialog(dialog);
     }
 
