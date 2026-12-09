@@ -37,7 +37,6 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.ContextThemeWrapper;
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -47,8 +46,6 @@ import android.view.WindowManager;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -375,6 +372,7 @@ public final class MainActivity extends Activity {
     }
 
     private void cycleTheme() {
+        Design.Haptic.TICK.perform(root);
         if (THEME_DAY.equals(theme)) {
             theme = THEME_NIGHT;
         } else if (THEME_NIGHT.equals(theme)) {
@@ -389,6 +387,7 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleHand() {
+        Design.Haptic.TICK.perform(root);
         if (HAND_RIGHT.equals(hand)) {
             hand = HAND_CENTER;
         } else if (HAND_CENTER.equals(hand)) {
@@ -415,6 +414,8 @@ public final class MainActivity extends Activity {
     // ===================== chrome =====================
 
     private static final int SHADOW_COLOR = 0x33000000;
+    private static final float PRESS_SCALE = 0.96f;
+    private static final float RING_POP_SCALE = 1.25f;
     private static final int DOCK_HEIGHT = 52;
     private static final int DOCK_BOTTOM = 16;
     private static final int DOCK_EDGE = 16;
@@ -464,6 +465,7 @@ public final class MainActivity extends Activity {
         laterHeaderView = horizontal();
         laterHeaderView.setPadding(dp(20), dp(16), dp(14), dp(4));
         laterHeaderView.setMinimumHeight(dp(52));
+        pressTint(laterHeaderView);
         laterHeaderView.setOnClickListener(v -> {
             laterExpanded = !laterExpanded;
             renderAll(false);
@@ -602,6 +604,7 @@ public final class MainActivity extends Activity {
             clear.setMinHeight(dp(44));
             clear.setPadding(dp(10), 0, dp(10), 0);
             clear.setContentDescription("Clear search");
+            pressScale(clear);
             clear.setOnClickListener(v -> { searchQuery = ""; rebuildEverything(); });
             bar.addView(clear, wrap(0, 0, 2, 0));
         }
@@ -660,6 +663,7 @@ public final class MainActivity extends Activity {
         badge.setPadding(dp(9), 0, dp(5), 0);
         setBackgroundKeepPadding(badge, new InsetDrawable(rounded(palette.chip, Design.Radius.SMALL), 0, dp(10), 0, dp(10)));
         badge.setContentDescription("Choose list");
+        pressScale(badge);
         badge.setOnClickListener(v -> showNavigationLists());
         View marker = dot(6, palette.info, false);
         ((LinearLayout.LayoutParams) marker.getLayoutParams()).rightMargin = dp(6);
@@ -697,10 +701,12 @@ public final class MainActivity extends Activity {
         if (visible) {
             catStrip.setVisibility(View.VISIBLE);
             catStrip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-            catStrip.animate().alpha(1f).translationY(0f).setDuration(180).start();
+            catStrip.animate().alpha(1f).translationY(0f).setDuration(Design.Motion.STANDARD)
+                    .setInterpolator(Design.Motion.smooth()).start();
         } else {
             catStrip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            catStrip.animate().alpha(0f).translationY(dp(18)).setDuration(180)
+            catStrip.animate().alpha(0f).translationY(dp(18)).setDuration(Design.Motion.STANDARD)
+                    .setInterpolator(Design.Motion.easeOut())
                     .withEndAction(() -> catStrip.setVisibility(View.INVISIBLE)).start();
         }
     }
@@ -784,6 +790,7 @@ public final class MainActivity extends Activity {
             ((LinearLayout.LayoutParams) check.getLayoutParams()).leftMargin = dp(10);
             row.addView(check);
         }
+        pressTint(row);
         row.setOnClickListener(v -> onTap.run());
         return row;
     }
@@ -839,6 +846,9 @@ public final class MainActivity extends Activity {
     }
 
     private void selectNavigationList(String name) {
+        if (!name.equals(activeCat)) {
+            Design.Haptic.TICK.perform(root);
+        }
         activeCat = "All".equals(name) || categories.contains(name) ? name : "All";
         expandedTaskKey = null;
         if (mainScroll != null) mainScroll.scrollTo(0, 0);
@@ -915,6 +925,7 @@ public final class MainActivity extends Activity {
         View close = new View(this);
         close.setBackground(new Glyph(Glyph.CLOSE, dp(18), palette.sub, 2.2f));
         close.setContentDescription("Close reminder settings");
+        pressScale(close);
         close.setOnClickListener(v -> { reminderSettingsOpen = false; updateSheetDynamic(); });
         heading.addView(close, new LinearLayout.LayoutParams(dp(44), dp(44)));
         reminderSettingsPanel.addView(heading);
@@ -948,6 +959,7 @@ public final class MainActivity extends Activity {
             when.setSingleLine(true);
             when.setEllipsize(TextUtils.TruncateAt.END);
             tile.addView(when, matchWrap(0, 2, 0, 0));
+            pressScale(tile);
             tile.setOnClickListener(v -> {
                 draftReminderAt = TaskViews.reminderPreset(Calendar.getInstance(), preset).getTimeInMillis();
                 updateSheetDynamic();
@@ -966,6 +978,7 @@ public final class MainActivity extends Activity {
         custom.setGravity(Gravity.CENTER_VERTICAL);
         custom.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         custom.setContentDescription("Custom date & time");
+        pressScale(custom);
         custom.setOnClickListener(v -> openReminderPicker());
         reminderSettingsPanel.addView(custom, matchWrap(0, 0, 6, 0));
         if (draftReminderAt > 0) {
@@ -1348,6 +1361,12 @@ public final class MainActivity extends Activity {
     private boolean handleFabTouch(View v, MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (fab != null) {
+                    fab.animate().cancel();
+                    fab.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE)
+                            .setDuration(Design.Motion.FAST)
+                            .setInterpolator(Design.Motion.easeOut()).start();
+                }
                 fabDownRawX = event.getRawX();
                 fabDownRawY = event.getRawY();
                 fabMoved = false;
@@ -1379,8 +1398,14 @@ public final class MainActivity extends Activity {
                 fabDragging = false;
                 if (wasDragging) {
                     endFabDrag();
-                } else if (!fabMoved && event.getActionMasked() == MotionEvent.ACTION_UP) {
-                    openAddSheet();
+                } else {
+                    if (fab != null) {
+                        fab.animate().scaleX(1f).scaleY(1f).setDuration(Design.Motion.STANDARD)
+                                .setInterpolator(Design.Motion.snappy()).start();
+                    }
+                    if (!fabMoved && event.getActionMasked() == MotionEvent.ACTION_UP) {
+                        openAddSheet();
+                    }
                 }
                 return true;
             }
@@ -1399,13 +1424,14 @@ public final class MainActivity extends Activity {
             fabLongPressRunnable = null;
         }
         if (fab != null) {
-            fab.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            Design.Haptic.LONG_PRESS.perform(fab);
             fab.animate().cancel();
-            fab.animate().scaleX(1.14f).scaleY(1.14f).setDuration(120).start();
+            fab.animate().scaleX(1.14f).scaleY(1.14f).setDuration(Design.Motion.FAST)
+                    .setInterpolator(Design.Motion.snappy()).start();
             fab.setElevation(dp(16));
         }
         if (reachArc != null) {
-            reachArc.animate().alpha(0f).setDuration(120).start();
+            reachArc.animate().alpha(0f).setDuration(Design.Motion.FAST).start();
         }
     }
 
@@ -1423,7 +1449,8 @@ public final class MainActivity extends Activity {
     private void endFabDrag() {
         if (fab != null) {
             fab.animate().cancel();
-            fab.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+            fab.animate().scaleX(1f).scaleY(1f).setDuration(Design.Motion.STANDARD)
+                    .setInterpolator(Design.Motion.snappy()).start();
             fab.setElevation(dp(8));
         }
         View ref = fab != null ? fab : fabTarget;
@@ -1458,13 +1485,13 @@ public final class MainActivity extends Activity {
         for (View x : new View[]{fab, fabTarget}) {
             if (x != null) {
                 x.animate().translationX(0f).translationY(0f)
-                        .setDuration(220)
-                        .setInterpolator(new OvershootInterpolator(1.2f))
+                        .setDuration(Design.Motion.STANDARD)
+                        .setInterpolator(Design.Motion.snappy())
                         .start();
             }
         }
         if (reachArc != null) {
-            reachArc.animate().alpha(1f).setDuration(200).start();
+            reachArc.animate().alpha(1f).setDuration(Design.Motion.STANDARD).start();
         }
     }
 
@@ -1691,7 +1718,7 @@ public final class MainActivity extends Activity {
         heroWrap.addView(heroFg, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
-        attachHeroSwipe(heroFg, heroReveal, mit.id);
+        attachSwipe(heroFg, heroReveal, mit.id, "hero");
         card.addView(heroWrap, matchWrap(0, 0, 0, 0));
         heroContainer.addView(card, matchWrap(0, 0, 0, 0));
     }
@@ -1710,7 +1737,13 @@ public final class MainActivity extends Activity {
         ring.setColor(Color.TRANSPARENT);
         ring.setStroke(dp(2), color);
         circle.setBackground(ring);
+        final boolean[] completing = new boolean[1];
         circle.setOnClickListener(v -> {
+            if (completing[0]) {
+                return;
+            }
+            completing[0] = true;
+            Design.Haptic.CONFIRM.perform(v);
             int[] loc = new int[2];
             int[] rootLoc = new int[2];
             v.getLocationOnScreen(loc);
@@ -1718,7 +1751,11 @@ public final class MainActivity extends Activity {
             float cx = loc[0] - rootLoc[0] + v.getWidth() / 2f;
             float cy = loc[1] - rootLoc[1] + v.getHeight() / 2f;
             confettiView.burst(cx, cy, CONFETTI_COLORS);
-            completeTask(task.id);
+            // Fill with the rank color and pop; the data change follows the animation.
+            ring.setColor(color);
+            v.animate().scaleX(RING_POP_SCALE).scaleY(RING_POP_SCALE)
+                    .setDuration(Design.Motion.FAST).setInterpolator(Design.Motion.bouncy())
+                    .withEndAction(() -> completeTask(task.id)).start();
         });
         FrameLayout target = new FrameLayout(this);
         target.setOnClickListener(v -> circle.performClick());
@@ -1760,7 +1797,7 @@ public final class MainActivity extends Activity {
             listContainer.addView(buildRow(listed.get(i), i, i == listed.size() - 1), matchWrap(0, 0, 0, 0));
         }
 
-        if (animateReorder && !rowTops.isEmpty()) {
+        if (animateReorder) {
             listContainer.post(() -> {
                 for (int i = 0; i < listContainer.getChildCount(); i++) {
                     View child = listContainer.getChildAt(i);
@@ -1770,6 +1807,10 @@ public final class MainActivity extends Activity {
                     }
                     Integer prev = rowTops.get(tag.toString());
                     if (prev == null) {
+                        // New to the list: fade in instead of popping.
+                        child.setAlpha(0f);
+                        child.animate().alpha(1f).setDuration(Design.Motion.FAST)
+                                .setInterpolator(Design.Motion.easeOut()).start();
                         continue;
                     }
                     int dy = prev - child.getTop();
@@ -1777,7 +1818,8 @@ public final class MainActivity extends Activity {
                         continue;
                     }
                     child.setTranslationY(dy);
-                    child.animate().translationY(0f).setDuration(460).start();
+                    child.animate().translationY(0f).setDuration(Design.Motion.SLOW)
+                            .setInterpolator(Design.Motion.smooth()).start();
                 }
             });
         }
@@ -1884,6 +1926,7 @@ public final class MainActivity extends Activity {
             View restore = new View(this);
             restore.setBackground(new Glyph(Glyph.UNDO, dp(20), palette.later));
             restore.setContentDescription("Restore task: " + task.title);
+            pressScale(restore);
             restore.setOnClickListener(v -> {
                 task.snoozed = false;
                 task.updatedAt = nextMutationTimestamp();
@@ -1906,7 +1949,7 @@ public final class MainActivity extends Activity {
             wrap.addView(divider, divParams);
         }
 
-        attachRowSwipe(fg, reveal, task.id);
+        attachSwipe(fg, reveal, task.id, "row");
         return wrap;
     }
 
@@ -1926,24 +1969,34 @@ public final class MainActivity extends Activity {
         return HAND_RIGHT.equals(hand) ? 1 : -1;
     }
 
-    private void attachRowSwipe(View fg, TextView reveal, String id) {
+    private static final int LONG_PRESS_MS = 480;
+
+    /** Swipe, tap-to-expand and long-press for a row or the hero. */
+    private void attachSwipe(View fg, TextView reveal, String id, String surface) {
         final float[] startX = new float[1];
         final boolean[] moved = new boolean[1];
         final boolean[] longPressed = new boolean[1];
+        final boolean[] armed = new boolean[1];
         final Runnable[] longPress = new Runnable[1];
+        final float commitDistance = dp(72);
         fg.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     startX[0] = event.getRawX();
                     moved[0] = false;
                     longPressed[0] = false;
+                    armed[0] = false;
+                    v.animate().cancel();
+                    setHighlight(v, true);
                     longPress[0] = () -> {
                         if (!moved[0]) {
                             longPressed[0] = true;
+                            setHighlight(v, false);
+                            Design.Haptic.LONG_PRESS.perform(v);
                             openEditSheet(id);
                         }
                     };
-                    handler.postDelayed(longPress[0], 480);
+                    handler.postDelayed(longPress[0], LONG_PRESS_MS);
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     float dx = event.getRawX() - startX[0];
@@ -1951,33 +2004,48 @@ public final class MainActivity extends Activity {
                         if (Math.abs(dx) > dp(6)) {
                             moved[0] = true;
                             handler.removeCallbacks(longPress[0]);
+                            setHighlight(v, false);
+                            reveal.animate().cancel();
+                            reveal.setAlpha(MUTED_REVEAL_ALPHA);
+                            reveal.setScaleX(1f);
+                            reveal.setScaleY(1f);
                         } else {
                             return true;
                         }
                     }
                     v.setTranslationX(dx);
+                    boolean nowArmed = Math.abs(dx) >= commitDistance;
+                    if (nowArmed != armed[0]) {
+                        armed[0] = nowArmed;
+                        (nowArmed ? Design.Haptic.THRESHOLD_ON : Design.Haptic.THRESHOLD_OFF).perform(v);
+                        armReveal(reveal, nowArmed);
+                    }
                     paintReveal(reveal, dx);
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL: {
                     handler.removeCallbacks(longPress[0]);
+                    setHighlight(v, false);
                     float dx = event.getRawX() - startX[0];
-                    if (moved[0] && Math.abs(dx) >= dp(72)) {
+                    if (moved[0] && Math.abs(dx) >= commitDistance) {
                         int dir = dx > 0 ? 1 : -1;
                         if (dir == completeDir()) {
+                            Design.Haptic.CONFIRM.perform(v);
                             animateRowOut(v, dir, () -> completeTask(id));
                         } else {
+                            Design.Haptic.SOFT.perform(v);
                             animateRowOut(v, dir, () -> laterTask(id));
                         }
                     } else if (!moved[0] && !longPressed[0]
                             && event.getActionMasked() == MotionEvent.ACTION_UP) {
                         v.setTranslationX(0f);
                         reveal.setVisibility(View.INVISIBLE);
-                        toggleTaskExpansion("row", id);
+                        toggleTaskExpansion(surface, id);
                     } else {
-                        v.animate().translationX(0f).setDuration(220).start();
-                        reveal.setVisibility(View.INVISIBLE);
+                        v.animate().translationX(0f).setDuration(Design.Motion.STANDARD)
+                                .setInterpolator(Design.Motion.snappy())
+                                .withEndAction(() -> reveal.setVisibility(View.INVISIBLE)).start();
                     }
                     return true;
                 }
@@ -1987,65 +2055,13 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void attachHeroSwipe(View fg, TextView reveal, String id) {
-        final float[] startX = new float[1];
-        final boolean[] moved = new boolean[1];
-        final boolean[] longPressed = new boolean[1];
-        final Runnable[] longPress = new Runnable[1];
-        fg.setOnTouchListener((v, event) -> {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    startX[0] = event.getRawX();
-                    moved[0] = false;
-                    longPressed[0] = false;
-                    longPress[0] = () -> {
-                        if (!moved[0]) {
-                            longPressed[0] = true;
-                            openEditSheet(id);
-                        }
-                    };
-                    handler.postDelayed(longPress[0], 480);
-                    return true;
-                case MotionEvent.ACTION_MOVE: {
-                    float dx = event.getRawX() - startX[0];
-                    if (!moved[0]) {
-                        if (Math.abs(dx) > dp(6)) {
-                            moved[0] = true;
-                            handler.removeCallbacks(longPress[0]);
-                        } else {
-                            return true;
-                        }
-                    }
-                    v.setTranslationX(dx);
-                    paintReveal(reveal, dx);
-                    return true;
-                }
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL: {
-                    handler.removeCallbacks(longPress[0]);
-                    float dx = event.getRawX() - startX[0];
-                    if (moved[0] && Math.abs(dx) >= dp(72)) {
-                        int dir = dx > 0 ? 1 : -1;
-                        if (dir == completeDir()) {
-                            completeTask(id);
-                        } else {
-                            laterTask(id);
-                        }
-                    } else if (!moved[0] && !longPressed[0]
-                            && event.getActionMasked() == MotionEvent.ACTION_UP) {
-                        v.setTranslationX(0f);
-                        reveal.setVisibility(View.INVISIBLE);
-                        toggleTaskExpansion("hero", id);
-                    } else {
-                        v.animate().translationX(0f).setDuration(220).start();
-                        reveal.setVisibility(View.INVISIBLE);
-                    }
-                    return true;
-                }
-                default:
-                    return false;
-            }
-        });
+    private static final float MUTED_REVEAL_ALPHA = 0.6f;
+
+    /** Armed past the threshold: full strength and a slightly larger label. */
+    private void armReveal(TextView reveal, boolean armed) {
+        float scale = armed ? 1.06f : 1f;
+        reveal.animate().alpha(armed ? 1f : MUTED_REVEAL_ALPHA).scaleX(scale).scaleY(scale)
+                .setDuration(Design.Motion.FAST).setInterpolator(Design.Motion.snappy()).start();
     }
 
     private void paintReveal(TextView reveal, float dx) {
@@ -2058,13 +2074,65 @@ public final class MainActivity extends Activity {
         reveal.setVisibility(View.VISIBLE);
         reveal.setBackgroundColor(isComplete ? PriorityPalette.GREEN_REVEAL : palette.accent);
         reveal.setGravity((dx > 0 ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL);
+        reveal.setPivotX(dx > 0 ? dp(22) : reveal.getWidth() - dp(22));
+        reveal.setPivotY(reveal.getHeight() / 2f);
         reveal.setTextColor(isComplete ? Color.WHITE : palette.accentInk);
         reveal.setText(isComplete ? "DONE" : "LATER");
     }
 
     private void animateRowOut(View fg, int dir, Runnable after) {
-        fg.animate().translationX(dir * fg.getWidth()).setDuration(200)
-                .withEndAction(after).start();
+        fg.animate().translationX(dir * fg.getWidth()).setDuration(Design.Motion.STANDARD)
+                .setInterpolator(Design.Motion.easeOut()).withEndAction(after).start();
+    }
+
+    // ---- press feedback ----
+
+    private void setHighlight(View view, boolean on) {
+        view.setForeground(on
+                ? new ColorDrawable(PriorityPalette.withAlpha(palette.ink, 0x0F)) : null);
+    }
+
+    /** Buttons, pills, tabs, chips and icons: shrink to 0.96 on press, spring back on release. */
+    @SuppressLint("ClickableViewAccessibility")
+    private void pressScale(View view) {
+        view.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (v.isEnabled()) {
+                        v.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE)
+                                .setDuration(Design.Motion.FAST)
+                                .setInterpolator(Design.Motion.easeOut()).start();
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(Design.Motion.STANDARD)
+                            .setInterpolator(Design.Motion.snappy()).start();
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+    }
+
+    /** Rows and option rows: a faint ink tint while pressed, no scale. */
+    @SuppressLint("ClickableViewAccessibility")
+    private void pressTint(View view) {
+        view.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    setHighlight(v, true);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    setHighlight(v, false);
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
     }
 
     // ===================== task actions =====================
@@ -2149,7 +2217,9 @@ public final class MainActivity extends Activity {
         TextView undo = text("Undo", Design.Type.FOOTNOTE_STRONG,
                 isNightEffective() ? 0xFF0058BD : 0xFF9DBEFF);
         undo.setPadding(dp(4), dp(2), dp(4), dp(2));
+        pressScale(undo);
         undo.setOnClickListener(v -> {
+            Design.Haptic.TICK.perform(v);
             Runnable action = toastUndoAction;
             if (action != null) {
                 action.run();
@@ -2198,13 +2268,19 @@ public final class MainActivity extends Activity {
         dismissCheer();
         TextView chip = text(msg, Design.Type.FOOTNOTE_STRONG, palette.surface);
         chip.setPadding(dp(15), dp(8), dp(15), dp(8));
-        floating(chip, rounded(palette.ink, Design.Radius.PILL), 8);
+        chip.setBackground(rounded(palette.ink, Design.Radius.PILL));
+        softShadow(chip, 8);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         lp.bottomMargin = dp(HAND_CENTER.equals(hand) ? 152 : 86);
         cheerView = chip;
         root.addView(cheerView, lp);
+        chip.setAlpha(0f);
+        chip.setScaleX(0.9f);
+        chip.setScaleY(0.9f);
+        chip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Design.Motion.STANDARD)
+                .setInterpolator(Design.Motion.bouncy()).start();
         cheerDismiss = this::dismissCheer;
         handler.postDelayed(cheerDismiss, 1050);
     }
@@ -2334,6 +2410,7 @@ public final class MainActivity extends Activity {
         View chevron = new View(this);
         chevron.setBackground(new Glyph(kind, dp(18), palette.sub, 2.2f));
         chevron.setContentDescription(description);
+        pressScale(chevron);
         chevron.setOnClickListener(v -> stepNavigationList(direction));
         return chevron;
     }
@@ -2366,6 +2443,7 @@ public final class MainActivity extends Activity {
             tab.addView(badge, wrap(6, 0, 0, 0));
         }
 
+        pressScale(tab);
         tab.setOnClickListener(v -> selectNavigationList(name));
         if (!"All".equals(name)) {
             tab.setOnLongClickListener(v -> {
@@ -2389,6 +2467,7 @@ public final class MainActivity extends Activity {
         bg.setColor(Color.TRANSPARENT);
         bg.setStroke(dp(2), PriorityPalette.withAlpha(palette.sub, 0x73), dp(4), dp(3));
         btn.setBackground(bg);
+        pressScale(btn);
         btn.setOnClickListener(v -> openAddCat());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(34));
         lp.gravity = Gravity.CENTER_VERTICAL;
@@ -2439,6 +2518,7 @@ public final class MainActivity extends Activity {
         addBg.setColor(palette.accent);
         addBg.setCornerRadius(dp(Design.Radius.CONTROL));
         add.setBackground(addBg);
+        pressScale(add);
         add.setOnClickListener(v -> commitAddCat());
         row.addView(add, wrap(0, 0, 8, 0));
 
@@ -2450,6 +2530,7 @@ public final class MainActivity extends Activity {
         cancelBg.setCornerRadius(dp(Design.Radius.CONTROL));
         cancelBg.setStroke(dp(2), palette.line);
         cancel.setBackground(cancelBg);
+        pressScale(cancel);
         cancel.setOnClickListener(v -> cancelAddCat());
         row.addView(cancel, wrap(0, 0, 0, 0));
 
@@ -2520,8 +2601,8 @@ public final class MainActivity extends Activity {
             zone.setTranslationX(start);
             zone.setAlpha(0.35f);
             zone.animate().translationX(0f).alpha(1f)
-                    .setDuration(340)
-                    .setInterpolator(new DecelerateInterpolator())
+                    .setDuration(Design.Motion.STANDARD)
+                    .setInterpolator(Design.Motion.smooth())
                     .start();
         }
     }
@@ -2692,7 +2773,7 @@ public final class MainActivity extends Activity {
         reminderSettingsOpen = false;
         detailsExpanded = false;
         notesExpanded = false;
-        openSheetWithFabTransition();
+        presentSheet();
     }
 
     private void openEditSheet(String id) {
@@ -2720,31 +2801,6 @@ public final class MainActivity extends Activity {
         presentSheet();
     }
 
-    private void openSheetWithFabTransition() {
-        if (fab == null) {
-            presentSheet();
-            return;
-        }
-        fab.animate().cancel();
-        if (fabTarget != null) {
-            fabTarget.setVisibility(View.INVISIBLE);
-        }
-        if (reachArc != null) {
-            reachArc.animate().alpha(0f).setDuration(140).start();
-        }
-        fab.animate()
-                .scaleX(0.72f)
-                .scaleY(0.72f)
-                .alpha(0f)
-                .setDuration(130)
-                .setInterpolator(new DecelerateInterpolator())
-                .withEndAction(() -> {
-                    fab.setVisibility(View.INVISIBLE);
-                    presentSheet();
-                })
-                .start();
-    }
-
     private void presentSheet() {
         if (sheetOverlay != null) {
             removeSheetImmediate();
@@ -2759,7 +2815,7 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
 
         sheetScrim = new View(this);
-        sheetScrim.setBackgroundColor(0x66080A18);
+        sheetScrim.setBackgroundColor(0x66000000);
         sheetScrim.setOnClickListener(v -> closeSheet());
         sheetOverlay.addView(sheetScrim, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -2792,24 +2848,16 @@ public final class MainActivity extends Activity {
         root.addView(sheetOverlay, overlayParams);
         attachSheetKeyboardHandling();
 
+        // The sheet slides up from the bottom edge; the scrim fades in alongside it.
         sheetScrim.setAlpha(0f);
-        sheetScrim.animate().alpha(1f).setDuration(180).start();
+        sheetScrim.animate().alpha(1f).setDuration(Design.Motion.SLOW)
+                .setInterpolator(Design.Motion.smooth()).start();
         sheetPanel.setAlpha(0f);
-        sheetPanel.setScaleX(0.96f);
-        sheetPanel.setScaleY(0.96f);
         sheetPanel.post(() -> {
-            int h = sheetPanel.getHeight();
-            sheetPanel.setPivotX(HAND_RIGHT.equals(hand) ? sheetPanel.getWidth() - dp(48) : dp(48));
-            sheetPanel.setPivotY(sheetPanel.getHeight());
-            sheetPanel.setTranslationY(h + dp(24));
-            sheetPanel.animate()
-                    .translationY(0f)
-                    .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(320)
-                    .setInterpolator(new OvershootInterpolator(0.9f))
-                    .start();
+            sheetPanel.setTranslationY(sheetPanel.getHeight());
+            sheetPanel.setAlpha(1f);
+            sheetPanel.animate().translationY(0f).setDuration(Design.Motion.SLOW)
+                    .setInterpolator(Design.Motion.smooth()).start();
         });
 
         sheetInput.requestFocus();
@@ -2840,6 +2888,7 @@ public final class MainActivity extends Activity {
         listPill.setMinHeight(dp(44));
         listPill.setPadding(dp(12), 0, dp(8), 0);
         listPill.setCompoundDrawablePadding(dp(2));
+        pressScale(listPill);
         listPill.setOnClickListener(v -> showListPicker());
         titleRow.addView(listPill, wrap(0, 0, 0, 0));
         content.addView(titleRow, matchWrap(0, 0, 0, 10));
@@ -2889,6 +2938,7 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout inlineActions = horizontal();
         remindChip = new ReminderClockButton();
+        pressScale(remindChip);
         remindChip.setOnClickListener(v -> {
             reminderSettingsOpen = !reminderSettingsOpen;
             updateSheetDynamic();
@@ -2904,6 +2954,7 @@ public final class MainActivity extends Activity {
         clearTitleButton.setBackground(new InsetDrawable(clearIcon, dp(7), dp(11), dp(7), dp(11)));
         clearTitleButton.setContentDescription("Clear task title");
         clearTitleButton.setVisibility(draftName.isEmpty() ? View.GONE : View.VISIBLE);
+        pressScale(clearTitleButton);
         clearTitleButton.setOnClickListener(v -> { sheetInput.setText(""); sheetInput.requestFocus(); });
         inlineActions.addView(clearTitleButton, new LinearLayout.LayoutParams(dp(36), dp(44)));
         FrameLayout.LayoutParams inlineParams = new FrameLayout.LayoutParams(
@@ -2920,6 +2971,7 @@ public final class MainActivity extends Activity {
         reminderInfoRow.setMinimumHeight(dp(44));
         setBackgroundKeepPadding(reminderInfoRow, new InsetDrawable(
                 rounded(PriorityPalette.withAlpha(palette.info, 0x17), Design.Radius.CONTROL), 0, dp(4), 0, dp(4)));
+        pressTint(reminderInfoRow);
         reminderInfoRow.setOnClickListener(v -> {
             reminderSettingsOpen = !reminderSettingsOpen;
             updateSheetDynamic();
@@ -2934,6 +2986,7 @@ public final class MainActivity extends Activity {
         remindClear = new View(this);
         remindClear.setBackground(new Glyph(Glyph.CLOSE, dp(16), palette.info, 2.4f));
         remindClear.setContentDescription("Clear reminder");
+        pressScale(remindClear);
         remindClear.setOnClickListener(v -> {
             draftReminderAt = 0;
             draftRepeatUnit = TodoTask.REPEAT_NONE;
@@ -2953,6 +3006,7 @@ public final class MainActivity extends Activity {
         addDetailsRow.setMinHeight(dp(44));
         addDetailsRow.setPadding(dp(6), 0, dp(12), 0);
         addDetailsRow.setContentDescription("Add task details");
+        pressTint(addDetailsRow);
         addDetailsRow.setOnClickListener(v -> expandNotesEditor());
         addDetailsRow.setVisibility(notesExpanded ? View.GONE : View.VISIBLE);
         content.addView(addDetailsRow, wrap(0, 2, 0, 0));
@@ -2996,6 +3050,7 @@ public final class MainActivity extends Activity {
         toggleRow.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         toggleRow.setPadding(dp(12), dp(4), dp(4), dp(4));
         toggleRow.setMinimumHeight(dp(48));
+        pressTint(toggleRow);
         toggleRow.setOnClickListener(v -> toggleDetailsAnimated());
         detailsSummary = text("", Design.Type.CAPTION_STRONG, palette.sub);
         detailsSummary.setMaxLines(2);
@@ -3018,6 +3073,7 @@ public final class MainActivity extends Activity {
             del.setGravity(Gravity.CENTER);
             del.setMinHeight(dp(44));
             del.setPadding(dp(10), 0, dp(10), 0);
+            pressScale(del);
             del.setOnClickListener(v -> confirmDelete(sheetEditId));
             content.addView(del, matchWrap(0, 6, 0, 0));
         }
@@ -3029,6 +3085,7 @@ public final class MainActivity extends Activity {
         cancel.setGravity(Gravity.CENTER);
         cancel.setMinHeight(dp(50));
         cancel.setPadding(dp(18), 0, dp(18), 0);
+        pressScale(cancel);
         cancel.setOnClickListener(v -> closeSheet());
         actions.addView(cancel, wrap(0, 0, 8, 0));
 
@@ -3037,6 +3094,7 @@ public final class MainActivity extends Activity {
         commitButton.setMinHeight(dp(50));
         commitButton.setPadding(dp(15), 0, dp(15), 0);
         commitButton.setBackground(rounded(palette.accent, Design.Radius.CONTROL));
+        pressScale(commitButton);
         commitButton.setOnClickListener(v -> commitSheet());
         actions.addView(commitButton, weight(1, 0, 0, 0, 0));
         return actions;
@@ -3083,6 +3141,7 @@ public final class MainActivity extends Activity {
                     : dot(9, selected ? palette.info : palette.sub, !selected);
             options.addView(optionRow(label, category == null ? 0 : catCount(category), selected, lead, () -> {
                 dialog.dismiss();
+                Design.Haptic.TICK.perform(listPill);
                 draftCategory = category;
                 styleListPill();
                 listPill.announceForAccessibility("Moved to " + label);
@@ -3238,7 +3297,7 @@ public final class MainActivity extends Activity {
             return;
         }
         adjustPulse = ValueAnimator.ofFloat(0f, 1f);
-        adjustPulse.setDuration(820);
+        adjustPulse.setDuration(Design.Motion.SLOW * 2L);
         adjustPulse.setRepeatCount(ValueAnimator.INFINITE);
         adjustPulse.setRepeatMode(ValueAnimator.REVERSE);
         adjustPulse.addUpdateListener(animation -> {
@@ -3310,8 +3369,8 @@ public final class MainActivity extends Activity {
         params.height = from;
         chipsContainer.setLayoutParams(params);
         ValueAnimator animator = ValueAnimator.ofInt(from, to);
-        animator.setDuration(260);
-        animator.setInterpolator(new DecelerateInterpolator());
+        animator.setDuration(Design.Motion.STANDARD);
+        animator.setInterpolator(Design.Motion.smooth());
         animator.addUpdateListener(animation -> {
             ViewGroup.LayoutParams lp = chipsContainer.getLayoutParams();
             lp.height = (int) animation.getAnimatedValue();
@@ -3320,8 +3379,8 @@ public final class MainActivity extends Activity {
         chipsContainer.animate()
                 .alpha(expanding ? 1f : 0f)
                 .scaleY(expanding ? 1f : 0.96f)
-                .setDuration(220)
-                .setInterpolator(new DecelerateInterpolator())
+                .setDuration(Design.Motion.STANDARD)
+                .setInterpolator(Design.Motion.easeOut())
                 .start();
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
@@ -3348,13 +3407,17 @@ public final class MainActivity extends Activity {
         LinearLayout flags = horizontal();
         TextView quick = flagButton("Quick win", Glyph.BOLT, draftQuick,
                 palette.accent, palette.accentInk);
+        pressScale(quick);
         quick.setOnClickListener(v -> {
+            Design.Haptic.TICK.perform(v);
             draftQuick = !draftQuick;
             updateSheetDynamic();
         });
         TextView urgent = flagButton("Urgent", Glyph.ALERT, draftUrgent,
                 PriorityPalette.withAlpha(PriorityPalette.IMMEDIATE, 0x26), PriorityPalette.IMMEDIATE);
+        pressScale(urgent);
         urgent.setOnClickListener(v -> {
+            Design.Haptic.TICK.perform(v);
             draftUrgent = !draftUrgent;
             updateSheetDynamic();
         });
@@ -3400,7 +3463,9 @@ public final class MainActivity extends Activity {
             }
             chip.setContentDescription(("impact".equals(field) ? "Impact " : "Effort ")
                     + optionLabel + (active ? ", selected" : ""));
+            pressScale(chip);
             chip.setOnClickListener(v -> {
+                Design.Haptic.TICK.perform(v);
                 if ("impact".equals(field)) {
                     draftImpact = val;
                 } else {
@@ -3489,6 +3554,7 @@ public final class MainActivity extends Activity {
         unit.setBackground(repeatControlBackground());
         unit.setContentDescription("Repeat unit: " + selected.label
                 + ". Double tap to change.");
+        pressScale(unit);
         unit.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(themedContext(), unit);
             for (int index = 0; index < REPEAT_OPTIONS.length; index++) {
@@ -3582,6 +3648,7 @@ public final class MainActivity extends Activity {
         }
         ReminderScheduler.schedule(this, task);
         persistMutation();
+        Design.Haptic.CONFIRM.perform(root);
         closeSheet();
         renderAll(true);
         if (isNew) {
@@ -3622,8 +3689,10 @@ public final class MainActivity extends Activity {
         }
         final FrameLayout overlay = sheetOverlay;
         detachSheetKeyboardHandling();
-        sheetScrim.animate().alpha(0f).setDuration(160).start();
-        sheetPanel.animate().translationY(sheetPanel.getHeight()).setDuration(220)
+        sheetScrim.animate().alpha(0f).setDuration(Design.Motion.STANDARD)
+                .setInterpolator(Design.Motion.easeOut()).start();
+        sheetPanel.animate().translationY(sheetPanel.getHeight()).setDuration(Design.Motion.STANDARD)
+                .setInterpolator(Design.Motion.easeOut())
                 .withEndAction(() -> {
                     root.removeView(overlay);
                     restoreActZone();
@@ -3672,8 +3741,8 @@ public final class MainActivity extends Activity {
                     .alpha(1f)
                     .scaleX(1f)
                     .scaleY(1f)
-                    .setDuration(180)
-                    .setInterpolator(new OvershootInterpolator(1.6f))
+                    .setDuration(Design.Motion.STANDARD)
+                    .setInterpolator(Design.Motion.snappy())
                     .start();
         }
         if (fabTarget != null) {
@@ -3682,7 +3751,7 @@ public final class MainActivity extends Activity {
         if (reachArc != null) {
             reachArc.animate().cancel();
             reachArc.setAlpha(0f);
-            reachArc.animate().alpha(1f).setDuration(180).start();
+            reachArc.animate().alpha(1f).setDuration(Design.Motion.STANDARD).start();
         }
     }
 
@@ -4071,6 +4140,7 @@ public final class MainActivity extends Activity {
             this.kind = kind;
             setClickable(true);
             setFocusable(true);
+            pressScale(this);
             setState(hand, theme);
         }
 
