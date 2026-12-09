@@ -134,6 +134,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private ScrollView mainScroll;
     private TextView headerSubView;
+    private TextView dateKickerView;
     // TaskViews screen keys: active (incomplete, not Later) and Later.
     private static final String VIEW_ACTIVE = "Focus";
     private static final String VIEW_LATER = "Later";
@@ -154,7 +155,6 @@ public final class MainActivity extends Activity {
     private HeaderIconButton handPill;
     private HeaderIconButton themePill;
     private View progressFill;
-    private TextView progressText;
     private LinearLayout heroContainer;
     private LinearLayout listContainer;
     private View fab;
@@ -981,6 +981,10 @@ public final class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout titleCol = vertical();
+        dateKickerView = text("", Design.Type.KICKER, palette.sub);
+        dateKickerView.setIncludeFontPadding(false);
+        dateKickerView.setSingleLine(true);
+        titleCol.addView(dateKickerView, matchWrap(0, 0, 0, 2));
         TextView today = text(searchQuery.isEmpty() ? "Today" : "Search", Design.Type.LARGE_TITLE, palette.ink);
         today.setIncludeFontPadding(false);
         headerSubView = text("", Design.Type.FOOTNOTE, palette.sub);
@@ -1507,6 +1511,10 @@ public final class MainActivity extends Activity {
         }
         List<TodoTask> later = TaskViews.select(tasks, listFilter, false, VIEW_LATER, searchQuery, now);
 
+        dateKickerView.setVisibility(searching ? View.GONE : View.VISIBLE);
+        if (!searching) {
+            dateKickerView.setText(dateKicker(now));
+        }
         if (searching) {
             int matches = inList + later.size();
             headerSubView.setText(matches + (matches == 1 ? " match" : " matches"));
@@ -1526,6 +1534,14 @@ public final class MainActivity extends Activity {
         renderList(listed, inList, animateReorder);
         renderLater(later);
         scheduleReminderPriorityRefresh(now);
+    }
+
+    /** "WEDNESDAY, DECEMBER 9" in the device locale. */
+    private String dateKicker(long now) {
+        java.util.Locale locale = java.util.Locale.getDefault();
+        String pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd");
+        return new java.text.SimpleDateFormat(pattern, locale).format(new java.util.Date(now))
+                .toUpperCase(locale);
     }
 
     private void scheduleReminderPriorityRefresh(long renderedAt) {
@@ -1556,7 +1572,7 @@ public final class MainActivity extends Activity {
                 isNightEffective());
     }
 
-    private LinearLayout kickerRow(int dotColor, String label, int labelColor, String trailing) {
+    private LinearLayout kickerRow(int dotColor, String label, int labelColor) {
         LinearLayout row = horizontal();
         View marker = dot(6, dotColor, false);
         ((LinearLayout.LayoutParams) marker.getLayoutParams()).rightMargin = dp(7);
@@ -1564,10 +1580,6 @@ public final class MainActivity extends Activity {
         TextView kicker = text(label, Design.Type.KICKER, labelColor);
         kicker.setSingleLine(true);
         row.addView(kicker, weight(1, 0, 0, 6, 0));
-        if (trailing != null) {
-            progressText = text(trailing, Design.Type.CAPTION, palette.heroSub);
-            row.addView(progressText, wrap(0, 0, 0, 0));
-        }
         return row;
     }
 
@@ -1576,7 +1588,7 @@ public final class MainActivity extends Activity {
         int accent = PriorityPalette.spectrumColor(0, Math.max(1, globalRankTotal), isNightEffective());
         boolean searching = !searchQuery.isEmpty();
         LinearLayout card = vertical();
-        card.setPadding(dp(18), dp(16), dp(8), dp(16));
+        card.setPadding(dp(20), dp(16), dp(8), dp(16));
         card.setBackground(cardBackground(Design.Radius.CARD));
         card.setClipToOutline(true);
         if (!isNightEffective()) {
@@ -1584,8 +1596,8 @@ public final class MainActivity extends Activity {
         }
 
         if (searching) {
-            card.setPadding(dp(18), dp(16), dp(18), dp(16));
-            card.addView(kickerRow(palette.info, "SEARCH", palette.info, null), matchWrap(0, 0, 0, 8));
+            card.setPadding(dp(20), dp(16), dp(20), dp(16));
+            card.addView(kickerRow(palette.info, "SEARCH", palette.info), matchWrap(0, 0, 0, 8));
             TextView query = text("“" + searchQuery + "”", Design.Type.TITLE_SMALL, palette.heroInk);
             query.setMaxLines(2);
             query.setEllipsize(TextUtils.TruncateAt.END);
@@ -1605,15 +1617,13 @@ public final class MainActivity extends Activity {
         track.addView(new View(this), new LinearLayout.LayoutParams(0, dp(4), Math.max(0, 100 - pct)));
         LinearLayout.LayoutParams trackParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(4));
-        trackParams.setMargins(-dp(18), -dp(16), -dp(8), dp(14));
+        trackParams.setMargins(-dp(20), -dp(16), -dp(8), dp(14));
         card.addView(track, trackParams);
-        String progress = done + " of " + total + " done";
 
         if (mit == null) {
-            card.setPadding(dp(18), dp(16), dp(18), dp(18));
-            trackParams.setMargins(-dp(18), -dp(16), -dp(18), dp(14));
-            card.addView(kickerRow(palette.done, "ALL CLEAR", palette.done, total > 0 ? progress : null),
-                    matchWrap(0, 0, 0, 8));
+            card.setPadding(dp(20), dp(16), dp(20), dp(20));
+            trackParams.setMargins(-dp(20), -dp(16), -dp(20), dp(14));
+            card.addView(kickerRow(palette.done, "ALL CLEAR", palette.done), matchWrap(0, 0, 0, 8));
             card.addView(text("Nothing urgent right now", Design.Type.TITLE_SMALL, palette.heroInk));
             String hint = laterCount > 0
                     ? laterCount + (laterCount == 1 ? " task is" : " tasks are") + " waiting in Later. Tap + to add more."
@@ -1638,7 +1648,7 @@ public final class MainActivity extends Activity {
         if (heroExpanded) {
             heroFg.setContentDescription("Expanded content for " + mit.title);
         }
-        LinearLayout kicker = kickerRow(accent, "YOUR #1 RIGHT NOW", accent, progress);
+        LinearLayout kicker = kickerRow(accent, "YOUR #1 RIGHT NOW", accent);
         heroFg.addView(kicker, matchWrap(0, 0, 10, 6));
 
         LinearLayout titleRow = horizontal();
@@ -1674,7 +1684,7 @@ public final class MainActivity extends Activity {
                 meta.addView(remind, wrap(0, 0, 8, 0));
             }
             if (mit.category != null) {
-                meta.addView(new TagView(mit.category, palette.sub), wrap(0, 0, 0, 0));
+                meta.addView(new TagView(mit.category), wrap(0, 0, 0, 0));
             }
             heroFg.addView(meta, matchWrap(0, heroExpanded ? 12 : 6, 0, 0));
         }
@@ -1832,17 +1842,15 @@ public final class MainActivity extends Activity {
         LinearLayout titleLine = horizontal();
         titleLine.setGravity(rowExpanded ? Gravity.TOP : Gravity.CENTER_VERTICAL);
         TextView name = text(task.title, position == 0 && !task.snoozed ? Design.Type.BODY_STRONG : Design.Type.BODY, task.snoozed ? palette.sub : palette.ink);
-        name.setSingleLine(!rowExpanded);
-        name.setMaxLines(rowExpanded ? Integer.MAX_VALUE : 1);
+        name.setSingleLine(false);
+        name.setMaxLines(rowExpanded ? Integer.MAX_VALUE : 2);
         name.setEllipsize(rowExpanded ? null : TextUtils.TruncateAt.END);
-        titleLine.addView(name, weight(1, 0, 0, 8, 0));
-        if ("All".equals(activeCat) && task.category != null) {
-            titleLine.addView(new TagView(task.category, tier), wrap(0, rowExpanded ? 3 : 0, 0, 0));
-        }
+        titleLine.addView(name, weight(1, 0, 0, 0, 0));
         copy.addView(titleLine, matchWrap(0, 0, 0, 0));
 
         boolean hasNotes = !TextUtils.isEmpty(task.notes);
-        if (task.reminderAt > 0 || (hasNotes && !rowExpanded)) {
+        boolean showTag = "All".equals(activeCat) && task.category != null;
+        if (task.reminderAt > 0 || showTag || (hasNotes && !rowExpanded)) {
             LinearLayout meta = horizontal();
             if (task.reminderAt > 0) {
                 boolean overdue = task.reminderAt < System.currentTimeMillis();
@@ -1853,6 +1861,9 @@ public final class MainActivity extends Activity {
                 when.setCompoundDrawablePadding(dp(4));
                 when.setSingleLine(true);
                 meta.addView(when, wrap(0, 0, 8, 0));
+            }
+            if (showTag) {
+                meta.addView(new TagView(task.category), wrap(0, 0, 8, 0));
             }
             if (hasNotes && !rowExpanded) {
                 TextView notes = text(task.notes, Design.Type.CAPTION, palette.sub);
@@ -2124,22 +2135,26 @@ public final class MainActivity extends Activity {
     // ===================== toast / cheer =====================
 
     private void showToast(String msg, Runnable undoAction) {
-        dismissToast();
+        dismissToast(false);
         toastUndoAction = undoAction;
 
+        // Inverted capsule: ink fill with surface text, so it reads in both themes.
         LinearLayout bar = horizontal();
-        bar.setPadding(dp(16), dp(11), dp(12), dp(11));
-        floating(bar, rounded(0xFF1D2030, Design.Radius.PILL), 8);
-        TextView label = text(msg, Design.Type.FOOTNOTE_STRONG, 0xFFFFFFFF);
+        bar.setPadding(dp(18), dp(11), dp(12), dp(11));
+        bar.setBackground(rounded(palette.ink, Design.Radius.PILL));
+        softShadow(bar, 8);
+        TextView label = text(msg, Design.Type.FOOTNOTE_STRONG, palette.surface);
         bar.addView(label, wrap(0, 0, 16, 0));
-        TextView undo = text("Undo", Design.Type.FOOTNOTE_STRONG, 0xFFA3A9FF);
+        // Both pairs clear 4.5:1 on their capsule (light blue on dark ink, deep blue on light ink).
+        TextView undo = text("Undo", Design.Type.FOOTNOTE_STRONG,
+                isNightEffective() ? 0xFF0058BD : 0xFF9DBEFF);
         undo.setPadding(dp(4), dp(2), dp(4), dp(2));
         undo.setOnClickListener(v -> {
             Runnable action = toastUndoAction;
             if (action != null) {
                 action.run();
             }
-            dismissToast();
+            dismissToast(true);
         });
         bar.addView(undo, wrap(0, 0, 0, 0));
 
@@ -2149,21 +2164,34 @@ public final class MainActivity extends Activity {
         lp.bottomMargin = dp(HAND_CENTER.equals(hand) ? 148 : 82);
         toastView = bar;
         root.addView(toastView, lp);
+        bar.setAlpha(0f);
+        bar.setTranslationY(dp(12));
+        bar.animate().alpha(1f).translationY(0f).setDuration(Design.Motion.STANDARD)
+                .setInterpolator(Design.Motion.smooth()).start();
 
-        toastDismiss = this::dismissToast;
+        toastDismiss = () -> dismissToast(true);
         handler.postDelayed(toastDismiss, 2800);
     }
 
-    private void dismissToast() {
+    private void dismissToast(boolean animate) {
         if (toastDismiss != null) {
             handler.removeCallbacks(toastDismiss);
             toastDismiss = null;
         }
-        if (toastView != null) {
-            root.removeView(toastView);
-            toastView = null;
-        }
+        View leaving = toastView;
+        toastView = null;
         toastUndoAction = null;
+        if (leaving == null) {
+            return;
+        }
+        leaving.animate().cancel();
+        if (animate && leaving.isAttachedToWindow()) {
+            leaving.animate().alpha(0f).setDuration(Design.Motion.FAST)
+                    .setInterpolator(Design.Motion.easeOut())
+                    .withEndAction(() -> root.removeView(leaving)).start();
+        } else {
+            root.removeView(leaving);
+        }
     }
 
     private void showCheer(String msg) {
@@ -4199,12 +4227,12 @@ public final class MainActivity extends Activity {
         private final int padX = dp(6);
         private final int padY = dp(3);
 
-        TagView(String name, int color) {
+        TagView(String name) {
             super(MainActivity.this);
             label = name.toUpperCase(java.util.Locale.ROOT);
-            textPaint.setColor(color);
+            textPaint.setColor(palette.sub);
             Design.Type.BADGE.apply(textPaint, getResources().getDisplayMetrics());
-            fillPaint.setColor(PriorityPalette.withAlpha(color, 0x1F));
+            fillPaint.setColor(palette.chip);
             setContentDescription("In list " + name);
         }
 
@@ -4220,7 +4248,7 @@ public final class MainActivity extends Activity {
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             box.set(0, 0, getWidth(), getHeight());
-            canvas.drawRoundRect(box, dp(5), dp(5), fillPaint);
+            canvas.drawRoundRect(box, dp(Design.Radius.SMALL), dp(Design.Radius.SMALL), fillPaint);
             CharSequence shown = TextUtils.ellipsize(label, textPaint,
                     getWidth() - padX * 2f, TextUtils.TruncateAt.END);
             Paint.FontMetrics metrics = textPaint.getFontMetrics();
