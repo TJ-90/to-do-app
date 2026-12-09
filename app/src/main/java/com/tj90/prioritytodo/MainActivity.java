@@ -38,7 +38,9 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.ContextThemeWrapper;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.Window;
@@ -2886,7 +2888,9 @@ public final class MainActivity extends Activity {
     }
 
     private void buildSheetContent(LinearLayout content) {
-        content.addView(grabber());
+        // Grabber plus title row: the area the finger can drag to move the sheet.
+        LinearLayout sheetHeader = vertical();
+        sheetHeader.addView(grabber());
 
         LinearLayout titleRow = horizontal();
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -2903,7 +2907,9 @@ public final class MainActivity extends Activity {
         pressScale(listPill);
         listPill.setOnClickListener(v -> showListPicker());
         titleRow.addView(listPill, wrap(0, 0, 0, 0));
-        content.addView(titleRow, matchWrap(0, 0, 0, 10));
+        sheetHeader.addView(titleRow, matchWrap(0, 0, 0, 10));
+        attachSheetDrag(sheetHeader);
+        content.addView(sheetHeader, matchWrap(0, 0, 0, 0));
 
         sheetInput = new EditText(themedContext());
         sheetInput.setId(View.generateViewId());
@@ -3087,6 +3093,74 @@ public final class MainActivity extends Activity {
             del.setOnClickListener(v -> confirmDelete(sheetEditId));
             content.addView(del, matchWrap(0, 6, 0, 0));
         }
+    }
+
+    /**
+     * The grabber promises dragging: the sheet follows the finger, and a release
+     * past a quarter of its height (or a downward fling) closes it.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private void attachSheetDrag(View handle) {
+        final float slop = ViewConfiguration.get(this).getScaledTouchSlop();
+        final float flingVelocity = dp(600);
+        final float[] downY = new float[1];
+        final boolean[] dragging = new boolean[1];
+        final VelocityTracker[] tracker = new VelocityTracker[1];
+        handle.setOnTouchListener((v, event) -> {
+            if (sheetPanel == null || sheetOverlay == null) {
+                return false;
+            }
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downY[0] = event.getRawY();
+                    dragging[0] = false;
+                    tracker[0] = VelocityTracker.obtain();
+                    tracker[0].addMovement(event);
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    sheetPanel.animate().cancel();
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    tracker[0].addMovement(event);
+                    float dy = event.getRawY() - downY[0];
+                    if (!dragging[0] && dy > slop) {
+                        dragging[0] = true;
+                    }
+                    if (dragging[0]) {
+                        float offset = Math.max(0f, dy);
+                        sheetPanel.setTranslationY(offset);
+                        sheetScrim.setAlpha(1f - Math.min(1f, offset / Math.max(1, sheetPanel.getHeight())));
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL: {
+                    tracker[0].addMovement(event);
+                    tracker[0].computeCurrentVelocity(1000);
+                    float velocity = tracker[0].getYVelocity();
+                    tracker[0].recycle();
+                    tracker[0] = null;
+                    boolean wasDragging = dragging[0];
+                    dragging[0] = false;
+                    if (!wasDragging) {
+                        return true;
+                    }
+                    boolean close = event.getActionMasked() == MotionEvent.ACTION_UP
+                            && (sheetPanel.getTranslationY() > sheetPanel.getHeight() * 0.25f
+                            || velocity > flingVelocity);
+                    if (close) {
+                        closeSheet();
+                    } else {
+                        sheetPanel.animate().translationY(0f).setDuration(Design.Motion.STANDARD)
+                                .setInterpolator(Design.Motion.smooth()).start();
+                        sheetScrim.animate().alpha(1f).setDuration(Design.Motion.STANDARD)
+                                .setInterpolator(Design.Motion.smooth()).start();
+                    }
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        });
     }
 
     private LinearLayout buildSheetActions() {
