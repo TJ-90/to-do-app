@@ -56,15 +56,15 @@ final class PriorityPalette {
     }
 
     static PriorityPalette day() {
-        return new PriorityPalette(0xFFF6F7FB, 0xFFFFFFFF, 0xFF1B1F2E, 0xFF787E93, 0xFFEDEDF3,
+        return new PriorityPalette(0xFFF2F2F7, 0xFFFFFFFF, 0xFF1B1F2E, 0xFF6C7286, 0xFFE6E6EC,
                 0xFF3A3D49, 0xFFFFFFFF, GREEN_DONE_DAY, 0xFFAB9356, 0xFF1B1F2E, 0xFF5C6276,
-                0xFFEAEDFF, 0xFFF2F3FF, 0xFF0058BD, 0xFFFFFFFF);
+                0xFFE5E5EA, 0xFFF2F2F7, 0xFF0058BD, 0xFFFFFFFF);
     }
 
     static PriorityPalette night() {
-        return new PriorityPalette(0xFF14151B, 0xFF1D2027, 0xFFF1F3F8, 0xFF969CB0, 0xFF2A2D38,
-                0xFFC8CBD6, 0xFF0E0F16, GREEN_DONE_NIGHT, 0xFFC2A865, 0xFFF1F3F8, 0xFFA9ADC8,
-                0xFF2C3040, 0xFF242732, 0xFF9DBEFF, 0xFF0E1530);
+        return new PriorityPalette(0xFF000000, 0xFF1C1C1E, 0xFFF2F2F7, 0xFF9A9AA1, 0xFF2C2C2E,
+                0xFFC8CBD6, 0xFF0E0F16, GREEN_DONE_NIGHT, 0xFFC2A865, 0xFFF2F2F7, 0xFFAEAEB5,
+                0xFF2C2C2E, 0xFF242426, 0xFF9DBEFF, 0xFF0E1530);
     }
 
     static String bucket(double score) {

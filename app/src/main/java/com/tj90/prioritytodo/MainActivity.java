@@ -414,6 +414,7 @@ public final class MainActivity extends Activity {
 
     // ===================== chrome =====================
 
+    private static final int SHADOW_COLOR = 0x33000000;
     private static final int DOCK_HEIGHT = 52;
     private static final int DOCK_BOTTOM = 16;
     private static final int DOCK_EDGE = 16;
@@ -449,6 +450,8 @@ public final class MainActivity extends Activity {
         body.setPadding(0, 0, 0, dp(HAND_CENTER.equals(hand) ? 160 : 104));
         body.addView(buildHeader(), matchWrap(0, 0, 0, 0));
         heroContainer = vertical();
+        heroContainer.setClipChildren(false);
+        body.setClipChildren(false);
         body.addView(heroContainer, matchWrap(16, 4, 16, 0));
         body.addView(buildListHeader(), matchWrap(0, 0, 0, 0));
 
@@ -510,20 +513,37 @@ public final class MainActivity extends Activity {
         view.setPadding(left, top, right, bottom);
     }
 
+    /** Cards are separated from the background by surface contrast, not a stroke. */
     private GradientDrawable cardBackground(int radius) {
-        GradientDrawable bg = rounded(palette.surface, radius);
-        bg.setStroke(Math.max(1, dp(1)), palette.line);
-        return bg;
+        return rounded(palette.surface, radius);
     }
 
-    /** White rounded card whose rows are clipped to its corners. */
+    /** Surface-colored rounded card whose rows are clipped to its corners. */
     private LinearLayout cardColumn() {
         LinearLayout card = vertical();
-        card.setBackground(cardBackground(18));
-        int hairline = Math.max(1, dp(1));
-        card.setPadding(hairline, hairline, hairline, hairline);
+        card.setBackground(cardBackground(Design.Radius.CARD));
         card.setClipToOutline(true);
         return card;
+    }
+
+    /**
+     * Raise a floating surface (dock, +, toast, sheet) with one soft diffuse shadow.
+     * Shadows vanish on black, so night gets a 1dp line stroke instead.
+     */
+    private void floating(View view, GradientDrawable background, int elevationDp) {
+        if (isNightEffective()) {
+            background.setStroke(Math.max(1, dp(1)), palette.line);
+        }
+        view.setBackground(background);
+        softShadow(view, elevationDp);
+    }
+
+    private void softShadow(View view, int elevationDp) {
+        view.setElevation(dp(elevationDp));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            view.setOutlineAmbientShadowColor(SHADOW_COLOR);
+            view.setOutlineSpotShadowColor(SHADOW_COLOR);
+        }
     }
 
     private View dot(int sizeDp, int color, boolean hollow) {
@@ -559,7 +579,7 @@ public final class MainActivity extends Activity {
         badge.setGravity(Gravity.CENTER);
         badge.setMinWidth(dp(18));
         badge.setPadding(dp(5), dp(2), dp(5), dp(2));
-        badge.setBackground(rounded(bgColor, 999));
+        badge.setBackground(rounded(bgColor, Design.Radius.PILL));
         return badge;
     }
 
@@ -638,7 +658,7 @@ public final class MainActivity extends Activity {
         LinearLayout badge = horizontal();
         badge.setMinimumHeight(dp(44));
         badge.setPadding(dp(9), 0, dp(5), 0);
-        setBackgroundKeepPadding(badge, new InsetDrawable(rounded(palette.chip, 8), 0, dp(10), 0, dp(10)));
+        setBackgroundKeepPadding(badge, new InsetDrawable(rounded(palette.chip, Design.Radius.SMALL), 0, dp(10), 0, dp(10)));
         badge.setContentDescription("Choose list");
         badge.setOnClickListener(v -> showNavigationLists());
         View marker = dot(6, palette.info, false);
@@ -661,10 +681,7 @@ public final class MainActivity extends Activity {
     private void addListDock() {
         catStrip = horizontal();
         catStrip.setPadding(dp(2), 0, dp(2), 0);
-        GradientDrawable bg = rounded(palette.surface, 18);
-        bg.setStroke(Math.max(1, dp(1)), palette.line);
-        catStrip.setBackground(bg);
-        catStrip.setElevation(dp(6));
+        floating(catStrip, rounded(palette.surface, DOCK_HEIGHT / 2), 8);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(DOCK_HEIGHT), Gravity.BOTTOM);
         params.bottomMargin = dp(DOCK_BOTTOM);
@@ -697,11 +714,11 @@ public final class MainActivity extends Activity {
         panel.setPadding(dp(8), dp(8), dp(8), dp(20));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(palette.surface);
-        float r = dp(26);
+        float r = dp(Design.Radius.SHEET);
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         panel.setBackground(bg);
         View grip = new View(this);
-        grip.setBackground(rounded(palette.line, 2));
+        grip.setBackground(rounded(palette.line, Design.Radius.PILL));
         LinearLayout.LayoutParams gripParams = new LinearLayout.LayoutParams(dp(36), dp(4));
         gripParams.gravity = Gravity.CENTER_HORIZONTAL;
         gripParams.topMargin = dp(2);
@@ -742,7 +759,7 @@ public final class MainActivity extends Activity {
         row.setMinimumHeight(dp(52));
         row.setPadding(dp(14), 0, dp(14), 0);
         if (selected) {
-            row.setBackground(rounded(palette.soft, 14));
+            row.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         }
         if (lead != null) {
             LinearLayout.LayoutParams leadParams = new LinearLayout.LayoutParams(dp(20), dp(20));
@@ -858,10 +875,10 @@ public final class MainActivity extends Activity {
         body.addView(big, matchWrap(0, 8, 0, 14));
 
         LinearLayout track = horizontal();
-        track.setBackground(rounded(palette.chip, 4));
+        track.setBackground(rounded(palette.chip, Design.Radius.PILL));
         track.setClipToOutline(true);
         View fill = new View(this);
-        fill.setBackground(rounded(palette.done, 4));
+        fill.setBackground(rounded(palette.done, Design.Radius.PILL));
         int open = active + later;
         track.addView(fill, new LinearLayout.LayoutParams(0, dp(8), done));
         track.addView(new View(this), new LinearLayout.LayoutParams(0, dp(8), done + open == 0 ? 1 : open));
@@ -879,7 +896,7 @@ public final class MainActivity extends Activity {
     private View statTile(int value, String label) {
         LinearLayout tile = vertical();
         tile.setPadding(dp(12), dp(10), dp(12), dp(10));
-        tile.setBackground(rounded(palette.soft, 14));
+        tile.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         tile.addView(text(String.valueOf(value), Design.Type.TITLE_SMALL, palette.ink));
         tile.addView(text(label, Design.Type.CAPTION_STRONG, palette.sub));
         return tile;
@@ -921,7 +938,7 @@ public final class MainActivity extends Activity {
             LinearLayout tile = vertical();
             tile.setPadding(dp(10), dp(9), dp(8), dp(9));
             tile.setMinimumHeight(dp(52));
-            tile.setBackground(rounded(chosen ? palette.info : palette.soft, 12));
+            tile.setBackground(rounded(chosen ? palette.info : palette.soft, Design.Radius.CONTROL));
             tile.setContentDescription(preset);
             TextView kicker = text(presetLabel.toUpperCase(java.util.Locale.ROOT), Design.Type.BADGE, chosen ? PriorityPalette.withAlpha(palette.infoInk, 0xCC) : palette.sub);
             kicker.setSingleLine(true);
@@ -947,7 +964,7 @@ public final class MainActivity extends Activity {
         custom.setMinHeight(dp(44));
         custom.setPadding(dp(12), 0, dp(10), 0);
         custom.setGravity(Gravity.CENTER_VERTICAL);
-        custom.setBackground(rounded(palette.soft, 12));
+        custom.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         custom.setContentDescription("Custom date & time");
         custom.setOnClickListener(v -> openReminderPicker());
         reminderSettingsPanel.addView(custom, matchWrap(0, 0, 6, 0));
@@ -1276,13 +1293,15 @@ public final class MainActivity extends Activity {
         GradientDrawable fabBg = new GradientDrawable();
         fabBg.setShape(GradientDrawable.OVAL);
         fabBg.setColor(palette.accent);
-        fabBg.setStroke(Math.max(1, dp(1)), PriorityPalette.withAlpha(palette.accentInk, 0x33));
+        if (isNightEffective()) {
+            fabBg.setStroke(Math.max(1, dp(1)), palette.line);
+        }
         LayerDrawable fabLayers = new LayerDrawable(new Drawable[]{
                 fabBg, new Glyph(Glyph.PLUS, dp(24), palette.accentInk, 2.4f)});
         int plusInset = dp((FAB_SIZE - 24) / 2);
         fabLayers.setLayerInset(1, plusInset, plusInset, plusInset, plusInset);
         fab.setBackground(fabLayers);
-        fab.setElevation(dp(8));
+        softShadow(fab, 8);
         fab.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams fabParams = new FrameLayout.LayoutParams(dp(FAB_SIZE), dp(FAB_SIZE));
         fabParams.gravity = Gravity.BOTTOM | horizontalGravityForAddButton();
@@ -1558,8 +1577,11 @@ public final class MainActivity extends Activity {
         boolean searching = !searchQuery.isEmpty();
         LinearLayout card = vertical();
         card.setPadding(dp(18), dp(16), dp(8), dp(16));
-        card.setBackground(cardBackground(20));
+        card.setBackground(cardBackground(Design.Radius.CARD));
         card.setClipToOutline(true);
+        if (!isNightEffective()) {
+            softShadow(card, 2);
+        }
 
         if (searching) {
             card.setPadding(dp(18), dp(16), dp(18), dp(16));
@@ -1578,7 +1600,7 @@ public final class MainActivity extends Activity {
         LinearLayout track = horizontal();
         track.setBackgroundColor(PriorityPalette.withAlpha(palette.heroInk, 0x12));
         progressFill = new View(this);
-        progressFill.setBackground(rounded(accent, 2));
+        progressFill.setBackground(rounded(accent, Design.Radius.PILL));
         track.addView(progressFill, new LinearLayout.LayoutParams(0, dp(4), pct));
         track.addView(new View(this), new LinearLayout.LayoutParams(0, dp(4), Math.max(0, 100 - pct)));
         LinearLayout.LayoutParams trackParams = new LinearLayout.LayoutParams(
@@ -1648,7 +1670,7 @@ public final class MainActivity extends Activity {
                 remind.setCompoundDrawablePadding(dp(6));
                 remind.setIncludeFontPadding(false);
                 remind.setPadding(dp(10), dp(6), dp(12), dp(6));
-                remind.setBackground(rounded(PriorityPalette.withAlpha(accent, 0x1F), 999));
+                remind.setBackground(rounded(PriorityPalette.withAlpha(accent, 0x1F), Design.Radius.PILL));
                 meta.addView(remind, wrap(0, 0, 8, 0));
             }
             if (mit.category != null) {
@@ -2107,11 +2129,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout bar = horizontal();
         bar.setPadding(dp(16), dp(11), dp(12), dp(11));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF1D2030);
-        bg.setCornerRadius(dp(14));
-        bar.setBackground(bg);
-        bar.setElevation(dp(8));
+        floating(bar, rounded(0xFF1D2030, Design.Radius.PILL), 8);
         TextView label = text(msg, Design.Type.FOOTNOTE_STRONG, 0xFFFFFFFF);
         bar.addView(label, wrap(0, 0, 16, 0));
         TextView undo = text("Undo", Design.Type.FOOTNOTE_STRONG, 0xFFA3A9FF);
@@ -2152,11 +2170,7 @@ public final class MainActivity extends Activity {
         dismissCheer();
         TextView chip = text(msg, Design.Type.FOOTNOTE_STRONG, palette.surface);
         chip.setPadding(dp(15), dp(8), dp(15), dp(8));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(palette.ink);
-        bg.setCornerRadius(dp(999));
-        chip.setBackground(bg);
-        chip.setElevation(dp(8));
+        floating(chip, rounded(palette.ink, Design.Radius.PILL), 8);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
@@ -2304,7 +2318,7 @@ public final class MainActivity extends Activity {
         tab.setContentDescription("List: " + name);
         tab.setSelected(active);
         if (active) {
-            setBackgroundKeepPadding(tab, new InsetDrawable(rounded(palette.accent, 999), 0, dp(9), 0, dp(9)));
+            setBackgroundKeepPadding(tab, new InsetDrawable(rounded(palette.accent, Design.Radius.PILL), 0, dp(9), 0, dp(9)));
             View marker = dot(6, isNightEffective() ? 0xFF008135 : 0xFF5CDF7B, false);
             ((LinearLayout.LayoutParams) marker.getLayoutParams()).rightMargin = dp(6);
             tab.addView(marker);
@@ -2362,7 +2376,7 @@ public final class MainActivity extends Activity {
         field.setPadding(dp(12), dp(8), dp(12), dp(8));
         GradientDrawable fieldBg = new GradientDrawable();
         fieldBg.setColor(palette.bg);
-        fieldBg.setCornerRadius(dp(14));
+        fieldBg.setCornerRadius(dp(Design.Radius.CONTROL));
         fieldBg.setStroke(dp(2), palette.accent);
         field.setBackground(fieldBg);
 
@@ -2395,7 +2409,7 @@ public final class MainActivity extends Activity {
         add.setPadding(dp(13), dp(9), dp(13), dp(9));
         GradientDrawable addBg = new GradientDrawable();
         addBg.setColor(palette.accent);
-        addBg.setCornerRadius(dp(12));
+        addBg.setCornerRadius(dp(Design.Radius.CONTROL));
         add.setBackground(addBg);
         add.setOnClickListener(v -> commitAddCat());
         row.addView(add, wrap(0, 0, 8, 0));
@@ -2405,7 +2419,7 @@ public final class MainActivity extends Activity {
         cancel.setPadding(dp(10), dp(9), dp(10), dp(9));
         GradientDrawable cancelBg = new GradientDrawable();
         cancelBg.setColor(Color.TRANSPARENT);
-        cancelBg.setCornerRadius(dp(12));
+        cancelBg.setCornerRadius(dp(Design.Radius.CONTROL));
         cancelBg.setStroke(dp(2), palette.line);
         cancel.setBackground(cancelBg);
         cancel.setOnClickListener(v -> cancelAddCat());
@@ -2726,9 +2740,10 @@ public final class MainActivity extends Activity {
         sheetPanel.setPadding(dp(18), dp(8), dp(18), dp(18));
         GradientDrawable panelBg = new GradientDrawable();
         panelBg.setColor(palette.surface);
-        panelBg.setCornerRadii(new float[]{dp(26), dp(26), dp(26), dp(26), 0, 0, 0, 0});
-        sheetPanel.setBackground(panelBg);
-        sheetPanel.setElevation(dp(26));
+        float sheetRadius = dp(Design.Radius.SHEET);
+        panelBg.setCornerRadii(new float[]{
+                sheetRadius, sheetRadius, sheetRadius, sheetRadius, 0, 0, 0, 0});
+        floating(sheetPanel, panelBg, 16);
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         panelParams.gravity = Gravity.BOTTOM;
@@ -2778,7 +2793,7 @@ public final class MainActivity extends Activity {
 
     private void buildSheetContent(LinearLayout content) {
         View grip = new View(this);
-        grip.setBackground(rounded(palette.line, 2));
+        grip.setBackground(rounded(palette.line, Design.Radius.PILL));
         LinearLayout.LayoutParams gripParams = new LinearLayout.LayoutParams(dp(36), dp(4));
         gripParams.gravity = Gravity.CENTER_HORIZONTAL;
         gripParams.topMargin = dp(2);
@@ -2811,7 +2826,7 @@ public final class MainActivity extends Activity {
         Design.Type.BODY.apply(sheetInput);
         sheetInput.setTextColor(palette.ink);
         sheetInput.setHintTextColor(palette.sub);
-        GradientDrawable inputBg = rounded(palette.bg, 14);
+        GradientDrawable inputBg = rounded(palette.bg, Design.Radius.CONTROL);
         inputBg.setStroke(Math.max(1, dp(1)), palette.line);
         sheetInput.setBackground(inputBg);
         sheetInput.addTextChangedListener(new TextWatcher() {
@@ -2876,7 +2891,7 @@ public final class MainActivity extends Activity {
         reminderInfoRow.setPadding(dp(12), 0, dp(2), 0);
         reminderInfoRow.setMinimumHeight(dp(44));
         setBackgroundKeepPadding(reminderInfoRow, new InsetDrawable(
-                rounded(PriorityPalette.withAlpha(palette.info, 0x17), 12), 0, dp(4), 0, dp(4)));
+                rounded(PriorityPalette.withAlpha(palette.info, 0x17), Design.Radius.CONTROL), 0, dp(4), 0, dp(4)));
         reminderInfoRow.setOnClickListener(v -> {
             reminderSettingsOpen = !reminderSettingsOpen;
             updateSheetDynamic();
@@ -2928,7 +2943,7 @@ public final class MainActivity extends Activity {
         notesInput.setTextColor(palette.ink);
         notesInput.setHintTextColor(palette.sub);
         notesInput.setPadding(dp(15), dp(12), dp(15), dp(12));
-        notesInput.setBackground(rounded(palette.bg, 14));
+        notesInput.setBackground(rounded(palette.bg, Design.Radius.CONTROL));
         notesInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
@@ -2942,7 +2957,7 @@ public final class MainActivity extends Activity {
 
         reminderSettingsPanel = vertical();
         reminderSettingsPanel.setPadding(dp(12), dp(6), dp(6), dp(12));
-        GradientDrawable panelBg = rounded(palette.surface, 16);
+        GradientDrawable panelBg = rounded(palette.surface, Design.Radius.CONTROL);
         panelBg.setStroke(Math.max(1, dp(1)), palette.line);
         reminderSettingsPanel.setBackground(panelBg);
         reminderSettingsPanel.setElevation(dp(3));
@@ -2950,7 +2965,7 @@ public final class MainActivity extends Activity {
 
         // Pre-computed assumptions with one Adjust affordance (Impact, Effort, flags).
         LinearLayout toggleRow = horizontal();
-        toggleRow.setBackground(rounded(palette.soft, 12));
+        toggleRow.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
         toggleRow.setPadding(dp(12), dp(4), dp(4), dp(4));
         toggleRow.setMinimumHeight(dp(48));
         toggleRow.setOnClickListener(v -> toggleDetailsAnimated());
@@ -2967,7 +2982,7 @@ public final class MainActivity extends Activity {
 
         chipsContainer = vertical();
         chipsContainer.setPadding(dp(10), dp(10), dp(10), dp(10));
-        chipsContainer.setBackground(rounded(palette.bg, 14));
+        chipsContainer.setBackground(rounded(palette.bg, Design.Radius.CONTROL));
         content.addView(chipsContainer, matchWrap(0, 8, 0, 0));
 
         if ("edit".equals(sheetMode)) {
@@ -2993,7 +3008,7 @@ public final class MainActivity extends Activity {
         commitButton.setGravity(Gravity.CENTER);
         commitButton.setMinHeight(dp(50));
         commitButton.setPadding(dp(15), 0, dp(15), 0);
-        commitButton.setBackground(rounded(palette.accent, 14));
+        commitButton.setBackground(rounded(palette.accent, Design.Radius.CONTROL));
         commitButton.setOnClickListener(v -> commitSheet());
         actions.addView(commitButton, weight(1, 0, 0, 0, 0));
         return actions;
@@ -3117,7 +3132,7 @@ public final class MainActivity extends Activity {
         listPill.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null,
                 new Glyph(Glyph.EXPAND_MORE, dp(18), palette.sub, 2.2f), null);
         listPill.setContentDescription("List: " + label + ". Double tap to change.");
-        GradientDrawable bg = rounded(assigned ? palette.chip : palette.soft, 999);
+        GradientDrawable bg = rounded(assigned ? palette.chip : palette.soft, Design.Radius.PILL);
         setBackgroundKeepPadding(listPill, new InsetDrawable(bg, 0, dp(6), 0, dp(6)));
     }
 
@@ -3183,7 +3198,7 @@ public final class MainActivity extends Activity {
         stopAdjustPulse();
         detailsToggle.setTextColor(detailsExpanded ? palette.accentInk : palette.info);
         setBackgroundKeepPadding(detailsToggle, detailsExpanded
-                ? new InsetDrawable(rounded(palette.accent, 999), 0, dp(4), 0, dp(4))
+                ? new InsetDrawable(rounded(palette.accent, Design.Radius.PILL), 0, dp(4), 0, dp(4))
                 : null);
     }
 
@@ -3329,7 +3344,7 @@ public final class MainActivity extends Activity {
                 new Glyph(glyph, dp(15), ink, 2.2f), null, null, null);
         flag.setCompoundDrawablePadding(dp(6));
         flag.setPadding(dp(12), 0, dp(12), 0);
-        flag.setBackground(rounded(active ? activeBg : palette.surface, 10));
+        flag.setBackground(rounded(active ? activeBg : palette.surface, Design.Radius.CONTROL));
         flag.setContentDescription(label + (active ? ", on" : ", off"));
         return flag;
     }
@@ -3348,7 +3363,7 @@ public final class MainActivity extends Activity {
             chip.setGravity(Gravity.CENTER);
             chip.setMinHeight(dp(40));
             chip.setSingleLine(true);
-            chip.setBackground(rounded(active ? palette.accent : palette.surface, 10));
+            chip.setBackground(rounded(active ? palette.accent : palette.surface, Design.Radius.CONTROL));
             if (active) {
                 chip.setCompoundDrawablesRelativeWithIntrinsicBounds(
                         new Glyph(Glyph.CHECK, dp(14), palette.accentInk, 2.6f), null, null, null);
@@ -3467,7 +3482,7 @@ public final class MainActivity extends Activity {
     }
 
     private GradientDrawable repeatControlBackground() {
-        return rounded(palette.soft, 12);
+        return rounded(palette.soft, Design.Radius.CONTROL);
     }
 
     private void openReminderPicker() {
@@ -3865,7 +3880,7 @@ public final class MainActivity extends Activity {
         Design.Type.FOOTNOTE_STRONG.apply(chip);
         chip.setPadding(dp(14), dp(9), dp(14), dp(9));
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(999));
+        bg.setCornerRadius(dp(Design.Radius.PILL));
         if (active) {
             bg.setColor(activeColor);
             bg.setStroke(dp(2), activeColor);
@@ -3892,7 +3907,7 @@ public final class MainActivity extends Activity {
         pill.setPadding(dp(9), dp(3), dp(9), dp(3));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(PriorityPalette.catColor(bucket));
-        bg.setCornerRadius(dp(999));
+        bg.setCornerRadius(dp(Design.Radius.PILL));
         pill.setBackground(bg);
     }
 
@@ -3904,7 +3919,7 @@ public final class MainActivity extends Activity {
         chip.setPadding(dp(9), dp(4), dp(9), dp(4));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(bgColor);
-        bg.setCornerRadius(dp(999));
+        bg.setCornerRadius(dp(Design.Radius.PILL));
         chip.setBackground(bg);
         return chip;
     }
@@ -4255,7 +4270,7 @@ public final class MainActivity extends Activity {
         pill.setPadding(dp(11), dp(7), dp(11), dp(7));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(palette.surface);
-        bg.setCornerRadius(dp(999));
+        bg.setCornerRadius(dp(Design.Radius.PILL));
         bg.setStroke(dp(1), palette.line);
         pill.setBackground(bg);
         return pill;
