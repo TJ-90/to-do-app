@@ -262,6 +262,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        commits.flush();
         handler.removeCallbacks(reminderPriorityRefresh);
         super.onPause();
     }
@@ -402,6 +403,7 @@ public final class MainActivity extends Activity {
     }
 
     private void rebuildEverything() {
+        commits.flush();
         boolean reopenSheet = sheetOpen;
         if (sheetOpen) {
             removeSheetImmediate();
@@ -417,6 +419,7 @@ public final class MainActivity extends Activity {
 
     private static final int SHADOW_COLOR = 0x33000000;
     private static final float PRESS_SCALE = 0.96f;
+    private final PendingCommit commits = new PendingCommit();
     /** Row padding plus the 20dp lead plus its gap: where option text starts. */
     private static final int OPTION_TEXT_INSET = 14 + 20 + 14;
     private static final float RING_POP_SCALE = 1.25f;
@@ -1382,7 +1385,6 @@ public final class MainActivity extends Activity {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 if (fab != null) {
-                    fab.animate().cancel();
                     fab.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE)
                             .setDuration(Design.Motion.FAST)
                             .setInterpolator(Design.Motion.easeOut()).start();
@@ -1773,9 +1775,10 @@ public final class MainActivity extends Activity {
             confettiView.burst(cx, cy, CONFETTI_COLORS);
             // Fill with the rank color and pop; the data change follows the animation.
             ring.setColor(color);
+            Runnable commit = commits.begin(() -> completeTask(task.id));
             v.animate().scaleX(RING_POP_SCALE).scaleY(RING_POP_SCALE)
                     .setDuration(Design.Motion.FAST).setInterpolator(Design.Motion.bouncy())
-                    .withEndAction(() -> completeTask(task.id)).start();
+                    .withEndAction(() -> commits.finish(commit)).start();
         });
         FrameLayout target = new FrameLayout(this);
         target.setOnClickListener(v -> circle.performClick());
@@ -1997,9 +2000,16 @@ public final class MainActivity extends Activity {
         final boolean[] moved = new boolean[1];
         final boolean[] longPressed = new boolean[1];
         final boolean[] armed = new boolean[1];
+        final boolean[] committed = new boolean[1];
         final Runnable[] longPress = new Runnable[1];
         final float commitDistance = dp(72);
+        // Disarm lower than arm so a finger resting near the line does not buzz.
+        final float disarmDistance = dp(64);
         fg.setOnTouchListener((v, event) -> {
+            if (committed[0]) {
+                // The row is sliding out; its commit is pending. Leave the animation alone.
+                return true;
+            }
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     startX[0] = event.getRawX();
@@ -2034,7 +2044,7 @@ public final class MainActivity extends Activity {
                         }
                     }
                     v.setTranslationX(dx);
-                    boolean nowArmed = Math.abs(dx) >= commitDistance;
+                    boolean nowArmed = Math.abs(dx) >= (armed[0] ? disarmDistance : commitDistance);
                     if (nowArmed != armed[0]) {
                         armed[0] = nowArmed;
                         (nowArmed ? Design.Haptic.THRESHOLD_ON : Design.Haptic.THRESHOLD_OFF).perform(v);
@@ -2048,7 +2058,8 @@ public final class MainActivity extends Activity {
                     handler.removeCallbacks(longPress[0]);
                     setHighlight(v, false);
                     float dx = event.getRawX() - startX[0];
-                    if (moved[0] && Math.abs(dx) >= commitDistance) {
+                    if (moved[0] && armed[0]) {
+                        committed[0] = true;
                         int dir = dx > 0 ? 1 : -1;
                         if (dir == completeDir()) {
                             Design.Haptic.CONFIRM.perform(v);
@@ -2101,8 +2112,10 @@ public final class MainActivity extends Activity {
     }
 
     private void animateRowOut(View fg, int dir, Runnable after) {
+        Runnable commit = commits.begin(after);
         fg.animate().translationX(dir * fg.getWidth()).setDuration(Design.Motion.STANDARD)
-                .setInterpolator(Design.Motion.easeOut()).withEndAction(after).start();
+                .setInterpolator(Design.Motion.easeOut())
+                .withEndAction(() -> commits.finish(commit)).start();
     }
 
     // ---- press feedback ----
@@ -2160,6 +2173,8 @@ public final class MainActivity extends Activity {
     private void completeTask(String id) {
         TodoTask task = findTask(id);
         if (task == null || task.completed) {
+            // Re-render so a row that slid out for a change that no longer applies comes back.
+            renderAll(false);
             return;
         }
         long completedAt = System.currentTimeMillis();
@@ -3104,6 +3119,7 @@ public final class MainActivity extends Activity {
         final float slop = ViewConfiguration.get(this).getScaledTouchSlop();
         final float flingVelocity = dp(600);
         final float[] downY = new float[1];
+        final float[] dragStart = new float[1];
         final boolean[] dragging = new boolean[1];
         final VelocityTracker[] tracker = new VelocityTracker[1];
         handle.setOnTouchListener((v, event) -> {
@@ -3117,16 +3133,21 @@ public final class MainActivity extends Activity {
                     tracker[0] = VelocityTracker.obtain();
                     tracker[0].addMovement(event);
                     v.getParent().requestDisallowInterceptTouchEvent(true);
-                    sheetPanel.animate().cancel();
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     tracker[0].addMovement(event);
                     float dy = event.getRawY() - downY[0];
                     if (!dragging[0] && dy > slop) {
+                        // Take over from a running present animation without a jump.
                         dragging[0] = true;
+                        sheetPanel.animate().cancel();
+                        sheetScrim.animate().cancel();
+                        dragStart[0] = sheetPanel.getTranslationY();
+                        downY[0] = event.getRawY();
+                        dy = 0f;
                     }
                     if (dragging[0]) {
-                        float offset = Math.max(0f, dy);
+                        float offset = Math.max(0f, dragStart[0] + dy);
                         sheetPanel.setTranslationY(offset);
                         sheetScrim.setAlpha(1f - Math.min(1f, offset / Math.max(1, sheetPanel.getHeight())));
                     }
@@ -3688,6 +3709,9 @@ public final class MainActivity extends Activity {
     }
 
     private void commitSheet() {
+        if (sheetOverlay == null) {
+            return; // already closing: a second tap must not add a duplicate
+        }
         String name = draftName.trim();
         if (name.isEmpty()) {
             return;
@@ -3779,7 +3803,9 @@ public final class MainActivity extends Activity {
                 .setInterpolator(Design.Motion.easeOut())
                 .withEndAction(() -> {
                     root.removeView(overlay);
-                    restoreActZone();
+                    if (!sheetOpen) {
+                        restoreActZone(); // a reopened sheet keeps the + hidden
+                    }
                 }).start();
         sheetOverlay = null;
         unregisterSheetBack();
