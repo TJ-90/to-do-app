@@ -119,7 +119,9 @@ Do not change these constants, score math, or bucket thresholds unless the user 
   tests find completion controls by `android.widget.CheckBox` near the task
   title and tap just outside the ring, so keep the ring under 24dp.
 - List tags on rows are drawn by `TagView`, not `TextView`, so a list name never
-  duplicates the exact label that list pickers and smoke tests tap.
+  duplicates the exact label that list pickers and smoke tests tap. Tags are
+  neutral (`sub` text on `chip` fill) and sit on the meta line, never the title
+  line; rank color lives on the completion ring only.
 - List pickers are bottom-sheet dialogs (`sheetDialog(...)`, `optionRow(...)`)
   with exact option labels: `All`, `No list`, each list name, and `New list`.
 - Set any `InsetDrawable` background with `setBackgroundKeepPadding(...)`;
@@ -132,6 +134,21 @@ Do not change these constants, score math, or bucket thresholds unless the user 
   must remain visibly invalid and keep Save disabled; never silently coerce the
   displayed value to a different saved interval.
 - Raw scores are never shown.
+- Type, radius, motion and haptic tokens live in `Design` (`Design.Type`,
+  `Design.Radius`, `Design.Motion`, `Design.Haptic`). Do not pass raw sp,
+  weight, duration or radius literals in `MainActivity`; add or reuse a token.
+  No weight above 700, and a role with fewer than two users is merged into its
+  neighbour.
+- Motion runs through `ValueAnimator`, `ViewPropertyAnimator` or
+  `ObjectAnimator` with `Design.Motion` durations and interpolators, so the
+  system animator scale (Reduce Motion) applies. No frame loops on `Handler`,
+  and never delay a data mutation with `postDelayed`; an animation's end action
+  may trigger it.
+- Surfaces are neutral greys: cards separate from the background by contrast, not
+  a stroke. Only floating things (dock, `+`, toast, sheet) and the hero rise on
+  a soft shadow, with a 1dp `line` stroke at night. Every tappable thing uses
+  `pressScale` (buttons, pills, chips, icons) or `pressTint` (rows); haptics fire
+  only at commit, threshold and toggle moments.
 - Avoid decorative gradients, oversized cards, and unnecessary visual clutter.
 - Prefer clear spacing, readable hierarchy, direct controls, and stable touch targets.
 

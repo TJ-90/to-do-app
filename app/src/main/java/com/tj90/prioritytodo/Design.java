@@ -17,14 +17,11 @@ final class Design {
 
     /** Type scale: size in sp, weight (never above 700), letter spacing in em. */
     enum Type {
-        DISPLAY(40, 700, -0.02f),
         LARGE_TITLE(32, 700, -0.02f),
         TITLE(22, 700, -0.015f),
-        TITLE_SMALL(20, 700, -0.01f),
         HEADLINE(17, 600, -0.005f),
         BODY(16, 400, 0f),
         BODY_STRONG(16, 600, 0f),
-        SUBHEAD(14, 500, 0f),
         SUBHEAD_STRONG(14, 600, 0f),
         FOOTNOTE(13, 400, 0f),
         FOOTNOTE_STRONG(13, 600, 0f),

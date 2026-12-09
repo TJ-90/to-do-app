@@ -48,7 +48,6 @@ public class DesignTest {
     }
 
     @Test public void typeScaleDescendsFromDisplayToBadge() {
-        assertTrue(Design.Type.DISPLAY.sizeSp > Design.Type.LARGE_TITLE.sizeSp);
         assertTrue(Design.Type.LARGE_TITLE.sizeSp > Design.Type.TITLE.sizeSp);
         assertTrue(Design.Type.TITLE.sizeSp > Design.Type.HEADLINE.sizeSp);
         assertTrue(Design.Type.BODY.sizeSp > Design.Type.FOOTNOTE.sizeSp);

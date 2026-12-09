@@ -897,7 +897,7 @@ public final class MainActivity extends Activity {
         body.addView(text("Every task counts", Design.Type.SUBHEAD_STRONG, palette.sub));
         LinearLayout big = horizontal();
         big.setGravity(Gravity.BOTTOM);
-        TextView doneCount = text(String.valueOf(done), Design.Type.DISPLAY, palette.done);
+        TextView doneCount = text(String.valueOf(done), Design.Type.LARGE_TITLE, palette.done);
         doneCount.setIncludeFontPadding(false);
         big.addView(doneCount);
         TextView doneLabel = text("completed", Design.Type.HEADLINE, palette.ink);
@@ -927,7 +927,7 @@ public final class MainActivity extends Activity {
         LinearLayout tile = vertical();
         tile.setPadding(dp(12), dp(10), dp(12), dp(10));
         tile.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
-        tile.addView(text(String.valueOf(value), Design.Type.TITLE_SMALL, palette.ink));
+        tile.addView(text(String.valueOf(value), Design.Type.TITLE, palette.ink));
         tile.addView(text(label, Design.Type.CAPTION_STRONG, palette.sub));
         return tile;
     }
@@ -1645,7 +1645,7 @@ public final class MainActivity extends Activity {
         if (searching) {
             card.setPadding(dp(20), dp(16), dp(20), dp(16));
             card.addView(kickerRow(palette.info, "SEARCH", palette.info), matchWrap(0, 0, 0, 8));
-            TextView query = text("“" + searchQuery + "”", Design.Type.TITLE_SMALL, palette.heroInk);
+            TextView query = text("“" + searchQuery + "”", Design.Type.TITLE, palette.heroInk);
             query.setMaxLines(2);
             query.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(query);
@@ -1671,7 +1671,7 @@ public final class MainActivity extends Activity {
             card.setPadding(dp(20), dp(16), dp(20), dp(20));
             trackParams.setMargins(-dp(20), -dp(16), -dp(20), dp(14));
             card.addView(kickerRow(palette.done, "ALL CLEAR", palette.done), matchWrap(0, 0, 0, 8));
-            card.addView(text("Nothing urgent right now", Design.Type.TITLE_SMALL, palette.heroInk));
+            card.addView(text("Nothing urgent right now", Design.Type.TITLE, palette.heroInk));
             String hint = laterCount > 0
                     ? laterCount + (laterCount == 1 ? " task is" : " tasks are") + " waiting in Later. Tap + to add more."
                     : "Tap + to add a task. It sorts itself to the top.";
@@ -3037,7 +3037,7 @@ public final class MainActivity extends Activity {
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         notesInput.setImeOptions(EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_ENTER_ACTION);
-        Design.Type.SUBHEAD.apply(notesInput);
+        Design.Type.BODY.apply(notesInput);
         notesInput.setTextColor(palette.ink);
         notesInput.setHintTextColor(palette.sub);
         notesInput.setPadding(dp(15), dp(12), dp(15), dp(12));
