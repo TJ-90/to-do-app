@@ -21,7 +21,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -555,7 +554,7 @@ public final class MainActivity extends Activity {
     }
 
     private TextView countBadge(String value, int bgColor, int fgColor) {
-        TextView badge = text(value, 10, 800, fgColor);
+        TextView badge = text(value, Design.Type.BADGE, fgColor);
         badge.setIncludeFontPadding(false);
         badge.setGravity(Gravity.CENTER);
         badge.setMinWidth(dp(18));
@@ -568,7 +567,7 @@ public final class MainActivity extends Activity {
         LinearLayout bar = horizontal();
         bar.setPadding(dp(20), dp(6), dp(10), dp(2));
         bar.setMinimumHeight(dp(56));
-        TextView title = text("●  All Tasks", 18, 800, palette.ink);
+        TextView title = text("●  All Tasks", Design.Type.HEADLINE, palette.ink);
         android.text.SpannableString appTitle = new android.text.SpannableString("●  All Tasks");
         appTitle.setSpan(new android.text.style.ForegroundColorSpan(PriorityPalette.IMMEDIATE),
                 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -577,7 +576,7 @@ public final class MainActivity extends Activity {
         title.setText(appTitle);
         bar.addView(title, weight(1, 0, 0, 8, 0));
         if (!searchQuery.isEmpty()) {
-            TextView clear = text("Clear", 13, 700, palette.info);
+            TextView clear = text("Clear", Design.Type.FOOTNOTE_STRONG, palette.info);
             clear.setGravity(Gravity.CENTER);
             clear.setMinWidth(dp(44));
             clear.setMinHeight(dp(44));
@@ -633,8 +632,7 @@ public final class MainActivity extends Activity {
     private View buildListHeader() {
         LinearLayout listHeader = horizontal();
         listHeader.setPadding(dp(20), dp(12), dp(16), dp(0));
-        TextView indexLabel = text("PRIORITY INDEX", 11, 800, palette.sub);
-        indexLabel.setLetterSpacing(0.08f);
+        TextView indexLabel = text("PRIORITY INDEX", Design.Type.KICKER, palette.sub);
         listHeader.addView(indexLabel, wrap(0, 0, 10, 0));
 
         LinearLayout badge = horizontal();
@@ -646,7 +644,7 @@ public final class MainActivity extends Activity {
         View marker = dot(6, palette.info, false);
         ((LinearLayout.LayoutParams) marker.getLayoutParams()).rightMargin = dp(6);
         badge.addView(marker);
-        listFilterLabel = text("", 12, 700, palette.ink);
+        listFilterLabel = text("", Design.Type.CAPTION_STRONG, palette.ink);
         listFilterLabel.setSingleLine(true);
         listFilterLabel.setEllipsize(TextUtils.TruncateAt.END);
         listFilterLabel.setMaxWidth(dp(170));
@@ -709,7 +707,7 @@ public final class MainActivity extends Activity {
         gripParams.topMargin = dp(2);
         gripParams.bottomMargin = dp(12);
         panel.addView(grip, gripParams);
-        TextView heading = text(title, 17, 800, palette.ink);
+        TextView heading = text(title, Design.Type.HEADLINE, palette.ink);
         heading.setPadding(dp(16), 0, dp(16), dp(10));
         panel.addView(heading, matchWrap(0, 0, 0, 0));
         ScrollView scroller = new ScrollView(this);
@@ -757,7 +755,7 @@ public final class MainActivity extends Activity {
             leadBox.addView(lead, new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
             row.addView(leadBox, leadParams);
         }
-        TextView name = text(label, 15, selected ? 700 : 500, palette.ink);
+        TextView name = text(label, selected ? Design.Type.BODY_STRONG : Design.Type.BODY, palette.ink);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(name, weight(1, 0, 0, 8, 0));
@@ -849,13 +847,13 @@ public final class MainActivity extends Activity {
         }
         LinearLayout body = vertical();
         body.setPadding(dp(16), 0, dp(16), dp(4));
-        body.addView(text("Every task counts", 14, 600, palette.sub));
+        body.addView(text("Every task counts", Design.Type.SUBHEAD_STRONG, palette.sub));
         LinearLayout big = horizontal();
         big.setGravity(Gravity.BOTTOM);
-        TextView doneCount = text(String.valueOf(done), 40, 800, palette.done);
+        TextView doneCount = text(String.valueOf(done), Design.Type.DISPLAY, palette.done);
         doneCount.setIncludeFontPadding(false);
         big.addView(doneCount);
-        TextView doneLabel = text("completed", 15, 700, palette.ink);
+        TextView doneLabel = text("completed", Design.Type.HEADLINE, palette.ink);
         big.addView(doneLabel, wrap(8, 0, 0, 4));
         body.addView(big, matchWrap(0, 8, 0, 14));
 
@@ -874,8 +872,7 @@ public final class MainActivity extends Activity {
         tiles.addView(statTile(later, "Later"), weight(1, 0, 0, 8, 0));
         tiles.addView(statTile(recurring, "Repeating"), weight(1, 0, 0, 0, 0));
         body.addView(tiles, matchWrap(0, 16, 0, 12));
-        body.addView(text("Counts every task saved on this device, including synced ones.",
-                12, 500, palette.sub));
+        body.addView(text("Counts every task saved on this device, including synced ones.", Design.Type.CAPTION, palette.sub));
         showSheetDialog(sheetDialog("Your progress", body));
     }
 
@@ -883,8 +880,8 @@ public final class MainActivity extends Activity {
         LinearLayout tile = vertical();
         tile.setPadding(dp(12), dp(10), dp(12), dp(10));
         tile.setBackground(rounded(palette.soft, 14));
-        tile.addView(text(String.valueOf(value), 20, 800, palette.ink));
-        tile.addView(text(label, 12, 600, palette.sub));
+        tile.addView(text(String.valueOf(value), Design.Type.TITLE_SMALL, palette.ink));
+        tile.addView(text(label, Design.Type.CAPTION_STRONG, palette.sub));
         return tile;
     }
 
@@ -896,7 +893,8 @@ public final class MainActivity extends Activity {
         View alarm = glyphView(Glyph.CLOCK, 18, palette.info);
         ((LinearLayout.LayoutParams) alarm.getLayoutParams()).rightMargin = dp(8);
         heading.addView(alarm);
-        heading.addView(text("Set reminder", 14, 800, palette.ink), weight(1, 0, 0, 4, 0));
+        TextView headingLabel = text("Set reminder", Design.Type.SUBHEAD_STRONG, palette.ink);
+        heading.addView(headingLabel, weight(1, 0, 0, 4, 0));
         View close = new View(this);
         close.setBackground(new Glyph(Glyph.CLOSE, dp(18), palette.sub, 2.2f));
         close.setContentDescription("Close reminder settings");
@@ -925,13 +923,11 @@ public final class MainActivity extends Activity {
             tile.setMinimumHeight(dp(52));
             tile.setBackground(rounded(chosen ? palette.info : palette.soft, 12));
             tile.setContentDescription(preset);
-            TextView kicker = text(presetLabel.toUpperCase(java.util.Locale.ROOT), 10, 800,
-                    chosen ? PriorityPalette.withAlpha(palette.infoInk, 0xCC) : palette.sub);
-            kicker.setLetterSpacing(0.04f);
+            TextView kicker = text(presetLabel.toUpperCase(java.util.Locale.ROOT), Design.Type.BADGE, chosen ? PriorityPalette.withAlpha(palette.infoInk, 0xCC) : palette.sub);
             kicker.setSingleLine(true);
             kicker.setEllipsize(TextUtils.TruncateAt.END);
             tile.addView(kicker);
-            TextView when = text(time, 13, 700, chosen ? palette.infoInk : palette.ink);
+            TextView when = text(time, Design.Type.FOOTNOTE_STRONG, chosen ? palette.infoInk : palette.ink);
             when.setSingleLine(true);
             when.setEllipsize(TextUtils.TruncateAt.END);
             tile.addView(when, matchWrap(0, 2, 0, 0));
@@ -943,7 +939,7 @@ public final class MainActivity extends Activity {
         }
         reminderSettingsPanel.addView(shortcuts, matchWrap(0, 2, 6, 8));
 
-        TextView custom = text("Custom date & time", 13, 600, palette.ink);
+        TextView custom = text("Custom date & time", Design.Type.FOOTNOTE_STRONG, palette.ink);
         custom.setCompoundDrawablesRelativeWithIntrinsicBounds(
                 new Glyph(Glyph.CALENDAR, dp(16), palette.info, 2.2f), null,
                 new Glyph(Glyph.CHEVRON_RIGHT, dp(16), palette.sub, 2.2f), null);
@@ -968,10 +964,9 @@ public final class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout titleCol = vertical();
-        TextView today = text(searchQuery.isEmpty() ? "Today" : "Search", 26, 800, palette.ink);
+        TextView today = text(searchQuery.isEmpty() ? "Today" : "Search", Design.Type.LARGE_TITLE, palette.ink);
         today.setIncludeFontPadding(false);
-        today.setLetterSpacing(-0.02f);
-        headerSubView = text("", 13, 500, palette.sub);
+        headerSubView = text("", Design.Type.FOOTNOTE, palette.sub);
         titleCol.addView(today);
         titleCol.addView(headerSubView, matchWrap(0, 5, 0, 0));
         header.addView(titleCol, weight(1, 0, 0, 0, 0));
@@ -1547,12 +1542,11 @@ public final class MainActivity extends Activity {
         View marker = dot(6, dotColor, false);
         ((LinearLayout.LayoutParams) marker.getLayoutParams()).rightMargin = dp(7);
         row.addView(marker);
-        TextView kicker = text(label, 11, 800, labelColor);
-        kicker.setLetterSpacing(0.1f);
+        TextView kicker = text(label, Design.Type.KICKER, labelColor);
         kicker.setSingleLine(true);
         row.addView(kicker, weight(1, 0, 0, 6, 0));
         if (trailing != null) {
-            progressText = text(trailing, 11, 600, palette.heroSub);
+            progressText = text(trailing, Design.Type.CAPTION, palette.heroSub);
             row.addView(progressText, wrap(0, 0, 0, 0));
         }
         return row;
@@ -1570,13 +1564,12 @@ public final class MainActivity extends Activity {
         if (searching) {
             card.setPadding(dp(18), dp(16), dp(18), dp(16));
             card.addView(kickerRow(palette.info, "SEARCH", palette.info, null), matchWrap(0, 0, 0, 8));
-            TextView query = text("“" + searchQuery + "”", 20, 800, palette.heroInk);
+            TextView query = text("“" + searchQuery + "”", Design.Type.TITLE_SMALL, palette.heroInk);
             query.setMaxLines(2);
             query.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(query);
             card.addView(text(matches == 0 ? "No matching tasks. Try another word or clear the search."
-                    : matches + (matches == 1 ? " matching task below." : " matching tasks below."),
-                    13, 500, palette.heroSub), matchWrap(0, 6, 0, 0));
+                    : matches + (matches == 1 ? " matching task below." : " matching tasks below."), Design.Type.FOOTNOTE, palette.heroSub), matchWrap(0, 6, 0, 0));
             heroContainer.addView(card, matchWrap(0, 0, 0, 0));
             return;
         }
@@ -1599,18 +1592,18 @@ public final class MainActivity extends Activity {
             trackParams.setMargins(-dp(18), -dp(16), -dp(18), dp(14));
             card.addView(kickerRow(palette.done, "ALL CLEAR", palette.done, total > 0 ? progress : null),
                     matchWrap(0, 0, 0, 8));
-            card.addView(text("Nothing urgent right now", 20, 800, palette.heroInk));
+            card.addView(text("Nothing urgent right now", Design.Type.TITLE_SMALL, palette.heroInk));
             String hint = laterCount > 0
                     ? laterCount + (laterCount == 1 ? " task is" : " tasks are") + " waiting in Later. Tap + to add more."
                     : "Tap + to add a task. It sorts itself to the top.";
-            card.addView(text(hint, 13, 500, palette.heroSub), matchWrap(0, 6, 0, 0));
+            TextView hintView = text(hint, Design.Type.FOOTNOTE, palette.heroSub);
+            card.addView(hintView, matchWrap(0, 6, 0, 0));
             heroContainer.addView(card, matchWrap(0, 0, 0, 0));
             return;
         }
 
         FrameLayout heroWrap = new FrameLayout(this);
-        TextView heroReveal = text("", 12, 800, 0xFFFFFFFF);
-        heroReveal.setLetterSpacing(0.08f);
+        TextView heroReveal = text("", Design.Type.CAPTION_STRONG, 0xFFFFFFFF);
         heroReveal.setGravity(Gravity.CENTER_VERTICAL);
         heroReveal.setPadding(dp(22), 0, dp(22), 0);
         heroReveal.setVisibility(View.INVISIBLE);
@@ -1628,8 +1621,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout titleRow = horizontal();
         titleRow.setGravity(Gravity.TOP);
-        TextView mitName = text(mit.title, 21, 800, palette.heroInk);
-        mitName.setLetterSpacing(-0.01f);
+        TextView mitName = text(mit.title, Design.Type.TITLE, palette.heroInk);
         mitName.setSingleLine(false);
         mitName.setMaxLines(heroExpanded ? Integer.MAX_VALUE : 3);
         mitName.setEllipsize(heroExpanded ? null : TextUtils.TruncateAt.END);
@@ -1640,7 +1632,7 @@ public final class MainActivity extends Activity {
         heroFg.addView(titleRow, matchWrap(0, 0, 0, 0));
 
         if (heroExpanded && !TextUtils.isEmpty(mit.notes)) {
-            TextView notes = text(mit.notes, 13, 500, palette.heroSub);
+            TextView notes = text(mit.notes, Design.Type.FOOTNOTE, palette.heroSub);
             notes.setMaxLines(6);
             notes.setEllipsize(TextUtils.TruncateAt.END);
             heroFg.addView(notes, matchWrap(0, 4, 10, 0));
@@ -1650,7 +1642,7 @@ public final class MainActivity extends Activity {
         if (hasReminder || mit.category != null) {
             LinearLayout meta = horizontal();
             if (hasReminder) {
-                TextView remind = text(reminderShort(mit), 12, 700, accent);
+                TextView remind = text(reminderShort(mit), Design.Type.CAPTION_STRONG, accent);
                 remind.setCompoundDrawablesRelativeWithIntrinsicBounds(
                         new Glyph(Glyph.CLOCK, dp(14), accent), null, null, null);
                 remind.setCompoundDrawablePadding(dp(6));
@@ -1726,7 +1718,7 @@ public final class MainActivity extends Activity {
             } else {
                 message = "Nothing in the index yet.";
             }
-            TextView empty = text(message, 13, 600, palette.sub);
+            TextView empty = text(message, Design.Type.FOOTNOTE_STRONG, palette.sub);
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(dp(20), dp(22), dp(20), dp(22));
             listContainer.addView(empty, matchWrap(0, 0, 0, 0));
@@ -1772,13 +1764,13 @@ public final class MainActivity extends Activity {
         View clock = glyphView(Glyph.CLOCK, 14, palette.later);
         ((LinearLayout.LayoutParams) clock.getLayoutParams()).rightMargin = dp(6);
         laterHeaderView.addView(clock);
-        TextView label = text("LATER", 11, 800, palette.later);
-        label.setLetterSpacing(0.08f);
+        TextView label = text("LATER", Design.Type.KICKER, palette.later);
         laterHeaderView.addView(label, wrap(0, 0, 8, 0));
         laterHeaderView.addView(countBadge(String.valueOf(later.size()),
                 PriorityPalette.withAlpha(palette.later, 0x26), palette.later), wrap(0, 0, 0, 0));
         laterHeaderView.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        laterHeaderView.addView(text(laterExpanded ? "Hide" : "Show", 12, 700, palette.sub), wrap(0, 0, 2, 0));
+        TextView laterToggle = text(laterExpanded ? "Hide" : "Show", Design.Type.CAPTION_STRONG, palette.sub);
+        laterHeaderView.addView(laterToggle, wrap(0, 0, 2, 0));
         laterHeaderView.addView(glyphView(laterExpanded ? Glyph.EXPAND_LESS : Glyph.EXPAND_MORE, 18, palette.sub));
         laterHeaderView.setContentDescription((laterExpanded ? "Hide " : "Show ")
                 + later.size() + (later.size() == 1 ? " task in Later section" : " tasks in Later section"));
@@ -1795,8 +1787,7 @@ public final class MainActivity extends Activity {
         FrameLayout wrap = new FrameLayout(this);
         wrap.setTag(task.id);
 
-        TextView reveal = text("", 12, 800, 0xFFFFFFFF);
-        reveal.setLetterSpacing(0.08f);
+        TextView reveal = text("", Design.Type.CAPTION_STRONG, 0xFFFFFFFF);
         reveal.setGravity(Gravity.CENTER_VERTICAL);
         reveal.setPadding(dp(22), 0, dp(22), 0);
         reveal.setVisibility(View.INVISIBLE);
@@ -1818,8 +1809,7 @@ public final class MainActivity extends Activity {
         }
         LinearLayout titleLine = horizontal();
         titleLine.setGravity(rowExpanded ? Gravity.TOP : Gravity.CENTER_VERTICAL);
-        TextView name = text(task.title, 15, position == 0 && !task.snoozed ? 600 : 500,
-                task.snoozed ? palette.sub : palette.ink);
+        TextView name = text(task.title, position == 0 && !task.snoozed ? Design.Type.BODY_STRONG : Design.Type.BODY, task.snoozed ? palette.sub : palette.ink);
         name.setSingleLine(!rowExpanded);
         name.setMaxLines(rowExpanded ? Integer.MAX_VALUE : 1);
         name.setEllipsize(rowExpanded ? null : TextUtils.TruncateAt.END);
@@ -1835,7 +1825,7 @@ public final class MainActivity extends Activity {
             if (task.reminderAt > 0) {
                 boolean overdue = task.reminderAt < System.currentTimeMillis();
                 int whenColor = overdue ? PriorityPalette.IMMEDIATE : palette.sub;
-                TextView when = text(reminderShort(task), 11, 600, whenColor);
+                TextView when = text(reminderShort(task), Design.Type.CAPTION, whenColor);
                 when.setCompoundDrawablesRelativeWithIntrinsicBounds(
                         new Glyph(Glyph.CLOCK, dp(12), whenColor), null, null, null);
                 when.setCompoundDrawablePadding(dp(4));
@@ -1843,7 +1833,7 @@ public final class MainActivity extends Activity {
                 meta.addView(when, wrap(0, 0, 8, 0));
             }
             if (hasNotes && !rowExpanded) {
-                TextView notes = text(task.notes, 12, 500, palette.sub);
+                TextView notes = text(task.notes, Design.Type.CAPTION, palette.sub);
                 notes.setSingleLine(true);
                 notes.setEllipsize(TextUtils.TruncateAt.END);
                 meta.addView(notes, weight(1, 0, 0, 0, 0));
@@ -1851,7 +1841,7 @@ public final class MainActivity extends Activity {
             copy.addView(meta, matchWrap(0, 3, 0, 0));
         }
         if (hasNotes && rowExpanded) {
-            TextView notes = text(task.notes, 13, 500, palette.sub);
+            TextView notes = text(task.notes, Design.Type.FOOTNOTE, palette.sub);
             notes.setMaxLines(6);
             notes.setEllipsize(TextUtils.TruncateAt.END);
             copy.addView(notes, matchWrap(0, 6, 0, 0));
@@ -2122,9 +2112,9 @@ public final class MainActivity extends Activity {
         bg.setCornerRadius(dp(14));
         bar.setBackground(bg);
         bar.setElevation(dp(8));
-        TextView label = text(msg, 13, 600, 0xFFFFFFFF);
+        TextView label = text(msg, Design.Type.FOOTNOTE_STRONG, 0xFFFFFFFF);
         bar.addView(label, wrap(0, 0, 16, 0));
-        TextView undo = text("Undo", 13, 800, 0xFFA3A9FF);
+        TextView undo = text("Undo", Design.Type.FOOTNOTE_STRONG, 0xFFA3A9FF);
         undo.setPadding(dp(4), dp(2), dp(4), dp(2));
         undo.setOnClickListener(v -> {
             Runnable action = toastUndoAction;
@@ -2160,7 +2150,7 @@ public final class MainActivity extends Activity {
 
     private void showCheer(String msg) {
         dismissCheer();
-        TextView chip = text(msg, 13, 700, palette.surface);
+        TextView chip = text(msg, Design.Type.FOOTNOTE_STRONG, palette.surface);
         chip.setPadding(dp(15), dp(8), dp(15), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(palette.ink);
@@ -2319,7 +2309,7 @@ public final class MainActivity extends Activity {
             ((LinearLayout.LayoutParams) marker.getLayoutParams()).rightMargin = dp(6);
             tab.addView(marker);
         }
-        TextView label = text(name, 13, active ? 700 : 600, active ? palette.accentInk : palette.sub);
+        TextView label = text(name, Design.Type.FOOTNOTE_STRONG, active ? palette.accentInk : palette.sub);
         label.setIncludeFontPadding(false);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
@@ -2347,8 +2337,7 @@ public final class MainActivity extends Activity {
     private View buildAddCatButton() {
         TextView btn = new TextView(this);
         btn.setText("+");
-        btn.setTextSize(17);
-        applyFont(btn, 700);
+        Design.Type.HEADLINE.apply(btn);
         btn.setTextColor(palette.sub);
         btn.setGravity(Gravity.CENTER);
         btn.setIncludeFontPadding(false);
@@ -2383,8 +2372,7 @@ public final class MainActivity extends Activity {
         input.setSingleLine(true);
         input.setBackground(null);
         input.setPadding(0, 0, 0, 0);
-        input.setTextSize(14);
-        applyFont(input, 700);
+        Design.Type.SUBHEAD_STRONG.apply(input);
         input.setTextColor(palette.ink);
         input.setHintTextColor(palette.sub);
         input.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -2403,7 +2391,7 @@ public final class MainActivity extends Activity {
         field.addView(input, weight(1, 0, 0, 0, 0));
         row.addView(field, weight(1, 0, 0, 8, 0));
 
-        TextView add = text("Add", 13, 800, palette.accentInk);
+        TextView add = text("Add", Design.Type.FOOTNOTE_STRONG, palette.accentInk);
         add.setPadding(dp(13), dp(9), dp(13), dp(9));
         GradientDrawable addBg = new GradientDrawable();
         addBg.setColor(palette.accent);
@@ -2412,7 +2400,7 @@ public final class MainActivity extends Activity {
         add.setOnClickListener(v -> commitAddCat());
         row.addView(add, wrap(0, 0, 8, 0));
 
-        TextView cancel = text("✕", 15, 700, palette.sub);
+        TextView cancel = text("✕", Design.Type.HEADLINE, palette.sub);
         cancel.setGravity(Gravity.CENTER);
         cancel.setPadding(dp(10), dp(9), dp(10), dp(9));
         GradientDrawable cancelBg = new GradientDrawable();
@@ -2799,10 +2787,9 @@ public final class MainActivity extends Activity {
 
         LinearLayout titleRow = horizontal();
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text("edit".equals(sheetMode) ? "Edit task" : "New task", 18, 800, palette.ink);
-        title.setLetterSpacing(-0.015f);
+        TextView title = text("edit".equals(sheetMode) ? "Edit task" : "New task", Design.Type.HEADLINE, palette.ink);
         titleRow.addView(title, weight(1, 0, 0, 12, 0));
-        listPill = text("", 13, 600, palette.ink);
+        listPill = text("", Design.Type.FOOTNOTE_STRONG, palette.ink);
         listPill.setGravity(Gravity.CENTER_VERTICAL);
         listPill.setSingleLine(true);
         listPill.setMaxWidth(dp(150));
@@ -2821,8 +2808,7 @@ public final class MainActivity extends Activity {
         sheetInput.setSelection(sheetInput.length());
         sheetInput.setSingleLine(true);
         sheetInput.setImeOptions(notesExpanded ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE);
-        sheetInput.setTextSize(16);
-        applyFont(sheetInput, 600);
+        Design.Type.BODY.apply(sheetInput);
         sheetInput.setTextColor(palette.ink);
         sheetInput.setHintTextColor(palette.sub);
         GradientDrawable inputBg = rounded(palette.bg, 14);
@@ -2898,7 +2884,7 @@ public final class MainActivity extends Activity {
         View infoClock = glyphView(Glyph.CLOCK, 15, palette.info);
         ((LinearLayout.LayoutParams) infoClock.getLayoutParams()).rightMargin = dp(8);
         reminderInfoRow.addView(infoClock);
-        reminderSummary = text("", 13, 700, palette.info);
+        reminderSummary = text("", Design.Type.FOOTNOTE_STRONG, palette.info);
         reminderSummary.setSingleLine(true);
         reminderSummary.setEllipsize(TextUtils.TruncateAt.END);
         reminderInfoRow.addView(reminderSummary, weight(1, 0, 0, 4, 0));
@@ -2916,7 +2902,7 @@ public final class MainActivity extends Activity {
         reminderInfoRow.addView(remindClear, new LinearLayout.LayoutParams(dp(40), dp(40)));
         content.addView(reminderInfoRow, matchWrap(0, 4, 0, 0));
 
-        addDetailsRow = text("Add details", 13, 600, palette.sub);
+        addDetailsRow = text("Add details", Design.Type.FOOTNOTE_STRONG, palette.sub);
         addDetailsRow.setCompoundDrawablesRelativeWithIntrinsicBounds(
                 new Glyph(Glyph.PLUS, dp(16), palette.sub, 2.4f), null, null, null);
         addDetailsRow.setCompoundDrawablePadding(dp(8));
@@ -2938,7 +2924,7 @@ public final class MainActivity extends Activity {
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         notesInput.setImeOptions(EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_ENTER_ACTION);
-        notesInput.setTextSize(14);
+        Design.Type.SUBHEAD.apply(notesInput);
         notesInput.setTextColor(palette.ink);
         notesInput.setHintTextColor(palette.sub);
         notesInput.setPadding(dp(15), dp(12), dp(15), dp(12));
@@ -2968,11 +2954,11 @@ public final class MainActivity extends Activity {
         toggleRow.setPadding(dp(12), dp(4), dp(4), dp(4));
         toggleRow.setMinimumHeight(dp(48));
         toggleRow.setOnClickListener(v -> toggleDetailsAnimated());
-        detailsSummary = text("", 12, 600, palette.sub);
+        detailsSummary = text("", Design.Type.CAPTION_STRONG, palette.sub);
         detailsSummary.setMaxLines(2);
         detailsSummary.setEllipsize(TextUtils.TruncateAt.END);
         toggleRow.addView(detailsSummary, weight(1, 0, 0, 8, 0));
-        detailsToggle = text("", 13, 800, palette.info);
+        detailsToggle = text("", Design.Type.FOOTNOTE_STRONG, palette.info);
         detailsToggle.setGravity(Gravity.CENTER);
         detailsToggle.setMinHeight(dp(40));
         detailsToggle.setPadding(dp(12), 0, dp(12), 0);
@@ -2985,7 +2971,7 @@ public final class MainActivity extends Activity {
         content.addView(chipsContainer, matchWrap(0, 8, 0, 0));
 
         if ("edit".equals(sheetMode)) {
-            TextView del = text("Delete task", 13, 700, PriorityPalette.IMMEDIATE);
+            TextView del = text("Delete task", Design.Type.FOOTNOTE_STRONG, PriorityPalette.IMMEDIATE);
             del.setGravity(Gravity.CENTER);
             del.setMinHeight(dp(44));
             del.setPadding(dp(10), 0, dp(10), 0);
@@ -2996,14 +2982,14 @@ public final class MainActivity extends Activity {
 
     private LinearLayout buildSheetActions() {
         LinearLayout actions = horizontal();
-        TextView cancel = text("Cancel", 15, 700, palette.sub);
+        TextView cancel = text("Cancel", Design.Type.HEADLINE, palette.sub);
         cancel.setGravity(Gravity.CENTER);
         cancel.setMinHeight(dp(50));
         cancel.setPadding(dp(18), 0, dp(18), 0);
         cancel.setOnClickListener(v -> closeSheet());
         actions.addView(cancel, wrap(0, 0, 8, 0));
 
-        commitButton = text("", 15, 800, palette.accentInk);
+        commitButton = text("", Design.Type.HEADLINE, palette.accentInk);
         commitButton.setGravity(Gravity.CENTER);
         commitButton.setMinHeight(dp(50));
         commitButton.setPadding(dp(15), 0, dp(15), 0);
@@ -3336,7 +3322,7 @@ public final class MainActivity extends Activity {
 
     private TextView flagButton(String label, String glyph, boolean active, int activeBg, int activeInk) {
         int ink = active ? activeInk : palette.sub;
-        TextView flag = text(label, 13, active ? 800 : 600, ink);
+        TextView flag = text(label, Design.Type.FOOTNOTE_STRONG, ink);
         flag.setGravity(Gravity.CENTER);
         flag.setMinHeight(dp(40));
         flag.setCompoundDrawablesRelativeWithIntrinsicBounds(
@@ -3350,8 +3336,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout impactEffortRow(String field) {
         LinearLayout row = horizontal();
-        TextView label = text("impact".equals(field) ? "IMPACT" : "EFFORT", 11, 800, palette.heroSub);
-        label.setLetterSpacing(0.08f);
+        TextView label = text("impact".equals(field) ? "IMPACT" : "EFFORT", Design.Type.KICKER, palette.heroSub);
         label.setMinWidth(dp(62));
         row.addView(label, wrap(2, 0, 4, 0));
         String[][] opts = {{"High", TodoTask.HIGH}, {"Medium", TodoTask.MEDIUM}, {"Low", TodoTask.LOW}};
@@ -3359,8 +3344,7 @@ public final class MainActivity extends Activity {
             String optionLabel = opts[i][0];
             String val = opts[i][1];
             boolean active = "impact".equals(field) ? draftImpact.equals(val) : draftEffort.equals(val);
-            TextView chip = text(optionLabel, 13, active ? 700 : 500,
-                    active ? palette.accentInk : palette.sub);
+            TextView chip = text(optionLabel, active ? Design.Type.FOOTNOTE_STRONG : Design.Type.FOOTNOTE, active ? palette.accentInk : palette.sub);
             chip.setGravity(Gravity.CENTER);
             chip.setMinHeight(dp(40));
             chip.setSingleLine(true);
@@ -3390,7 +3374,7 @@ public final class MainActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         boolean repeats = !TodoTask.REPEAT_NONE.equals(draftRepeatUnit);
 
-        TextView label = text("Repeats every", 13, 600, palette.ink);
+        TextView label = text("Repeats every", Design.Type.FOOTNOTE_STRONG, palette.ink);
         label.setCompoundDrawablesRelativeWithIntrinsicBounds(
                 new Glyph(Glyph.REPEAT, dp(16), palette.sub, 2.2f), null, null, null);
         label.setCompoundDrawablePadding(dp(8));
@@ -3405,7 +3389,7 @@ public final class MainActivity extends Activity {
             every.setText(draftRepeatEveryText);
             every.setInputType(InputType.TYPE_CLASS_NUMBER);
             every.setImeOptions(EditorInfo.IME_ACTION_DONE);
-            every.setTextSize(13);
+            Design.Type.FOOTNOTE_STRONG.apply(every);
             every.setTextColor(palette.ink);
             every.setGravity(Gravity.CENTER);
             every.setSelectAllOnFocus(true);
@@ -3436,7 +3420,7 @@ public final class MainActivity extends Activity {
             intervalControl = every;
         } else {
             draftRepeatEveryValid = true;
-            TextView every = text(draftRepeatEveryText, 13, 700, palette.sub);
+            TextView every = text(draftRepeatEveryText, Design.Type.FOOTNOTE_STRONG, palette.sub);
             every.setGravity(Gravity.CENTER);
             every.setAlpha(0.55f);
             every.setBackground(repeatControlBackground());
@@ -3449,7 +3433,7 @@ public final class MainActivity extends Activity {
         row.addView(intervalControl, everyParams);
 
         RepeatOption selected = repeatOption(draftRepeatUnit);
-        TextView unit = text(selected.label, 13, 700, palette.ink);
+        TextView unit = text(selected.label, Design.Type.FOOTNOTE_STRONG, palette.ink);
         unit.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null,
                 new Glyph(Glyph.EXPAND_MORE, dp(16), palette.sub, 2.2f), null);
         unit.setCompoundDrawablePadding(dp(2));
@@ -3871,16 +3855,14 @@ public final class MainActivity extends Activity {
     }
 
     private TextView chipGroupLabel(String value) {
-        TextView label = text(value, 11, 800, palette.sub);
-        label.setLetterSpacing(0.1f);
+        TextView label = text(value, Design.Type.KICKER, palette.sub);
         return label;
     }
 
     private TextView chipButton(String label, boolean active, int activeColor, int activeInk) {
         TextView chip = new TextView(this);
         chip.setText(label);
-        chip.setTextSize(13);
-        applyFont(chip, active ? 700 : 600);
+        Design.Type.FOOTNOTE_STRONG.apply(chip);
         chip.setPadding(dp(14), dp(9), dp(14), dp(9));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(999));
@@ -3905,9 +3887,7 @@ public final class MainActivity extends Activity {
 
     private void styleCategoryPill(TextView pill, String bucket) {
         pill.setText(bucket.toUpperCase());
-        pill.setTextSize(10);
-        applyFont(pill, 800);
-        pill.setLetterSpacing(0.06f);
+        Design.Type.BADGE.apply(pill);
         pill.setTextColor(0xFFFFFFFF);
         pill.setPadding(dp(9), dp(3), dp(9), dp(3));
         GradientDrawable bg = new GradientDrawable();
@@ -3919,8 +3899,7 @@ public final class MainActivity extends Activity {
     private TextView chipText(String value, int fg, int bgColor) {
         TextView chip = new TextView(this);
         chip.setText(value);
-        chip.setTextSize(11);
-        applyFont(chip, 700);
+        Design.Type.CAPTION_STRONG.apply(chip);
         chip.setTextColor(fg);
         chip.setPadding(dp(9), dp(4), dp(9), dp(4));
         GradientDrawable bg = new GradientDrawable();
@@ -4209,10 +4188,7 @@ public final class MainActivity extends Activity {
             super(MainActivity.this);
             label = name.toUpperCase(java.util.Locale.ROOT);
             textPaint.setColor(color);
-            textPaint.setTextSize(android.util.TypedValue.applyDimension(
-                    android.util.TypedValue.COMPLEX_UNIT_SP, 10, getResources().getDisplayMetrics()));
-            textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
-            textPaint.setLetterSpacing(0.04f);
+            Design.Type.BADGE.apply(textPaint, getResources().getDisplayMetrics());
             fillPaint.setColor(PriorityPalette.withAlpha(color, 0x1F));
             setContentDescription("In list " + name);
         }
@@ -4274,8 +4250,7 @@ public final class MainActivity extends Activity {
     private TextView pill(String label) {
         TextView pill = new TextView(this);
         pill.setText(label);
-        pill.setTextSize(11);
-        applyFont(pill, 700);
+        Design.Type.CAPTION_STRONG.apply(pill);
         pill.setTextColor(palette.sub);
         pill.setPadding(dp(11), dp(7), dp(11), dp(7));
         GradientDrawable bg = new GradientDrawable();
@@ -4286,22 +4261,13 @@ public final class MainActivity extends Activity {
         return pill;
     }
 
-    private TextView text(String value, int sizeSp, int weight, int color) {
+    private TextView text(String value, Design.Type type, int color) {
         TextView view = new TextView(this);
         view.setText(value);
-        view.setTextSize(sizeSp);
+        type.apply(view);
         view.setTextColor(color);
-        applyFont(view, weight);
         view.setIncludeFontPadding(true);
         return view;
-    }
-
-    private void applyFont(TextView view, int weight) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            view.setTypeface(Typeface.create(Typeface.SANS_SERIF, weight, false));
-        } else {
-            view.setTypeface(Typeface.SANS_SERIF, weight >= 600 ? Typeface.BOLD : Typeface.NORMAL);
-        }
     }
 
     private LinearLayout vertical() {
