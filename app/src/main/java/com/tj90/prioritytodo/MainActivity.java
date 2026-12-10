@@ -4057,9 +4057,17 @@ public final class MainActivity extends Activity {
 
     /** Back peels one layer: the Adjust panel first, as it would the keyboard, then the sheet. */
     private void onSheetBack() {
-        if (detailsExpanded && !detailsAnimating) {
+        if (detailsAnimating) {
+            return; // the panel is mid-move; closing the sheet now would drop the draft
+        }
+        if (detailsExpanded) {
             adjustReturnsToKeyboard = false;
             toggleDetailsAnimated();
+            return;
+        }
+        if (adjustAwaitingKeyboard) {
+            // Done was tapped and the keyboard is on its way: Back only finishes that hand-off.
+            settleAdjustPanel();
             return;
         }
         closeSheet();

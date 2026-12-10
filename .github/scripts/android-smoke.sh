@@ -542,7 +542,8 @@ labels = {value for node in ET.parse(path).getroot().iter("node")
           for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")) if value}
 if any(label.startswith(("Impact ", "Effort ")) for label in labels):
     raise AssertionError(f"{why}: Adjust panel still open: {sorted(labels)!r}")
-if "Add task" not in labels or "New task" not in labels:
+# The "New task" heading scrolls away on this short screen; the sheet's own buttons do not.
+if "Add task" not in labels or "Cancel" not in labels:
     raise AssertionError(f"{why}: the sheet and its draft are gone: {sorted(labels)!r}")
 PY
 }
@@ -595,10 +596,12 @@ assert_ui_labels window-adjust-restored "Impact Low, selected"
 tap_ui_label /sdcard/window-adjust-done.xml "$SCREENSHOT_DIR/window-adjust-done.xml" "Assumed:" prefix
 sleep 2
 assert_adjust_panel_closed window-adjust-done-closed "Done from the panel"
-if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
-  adb shell input keyevent KEYCODE_BACK || true
-  sleep 1
+if ! adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
+  echo "Done must bring the soft keyboard back when the panel was opened from it" >&2
+  exit 1
 fi
+adb shell input keyevent KEYCODE_BACK
+sleep 1
 
 # Reminder controls are progressive: open settings, choose a schedule, then edit recurrence.
 tap_ui_label /sdcard/window-reminder-closed.xml "$SCREENSHOT_DIR/window-reminder-closed.xml" "Set reminder"
