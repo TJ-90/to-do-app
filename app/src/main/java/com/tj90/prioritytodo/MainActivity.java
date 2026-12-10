@@ -3165,8 +3165,11 @@ public final class MainActivity extends Activity {
                     if (!wasDragging) {
                         return true;
                     }
+                    // Finger travel, not sheet position: a sheet caught while still
+                    // sliding in sits far down before the finger has moved at all.
+                    float travel = event.getRawY() - downY[0];
                     boolean close = event.getActionMasked() == MotionEvent.ACTION_UP
-                            && (sheetPanel.getTranslationY() > sheetPanel.getHeight() * 0.25f
+                            && (travel > sheetPanel.getHeight() * 0.25f
                             || velocity > flingVelocity);
                     if (close) {
                         closeSheet();
