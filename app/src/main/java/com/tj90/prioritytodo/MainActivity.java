@@ -3140,11 +3140,11 @@ public final class MainActivity extends Activity {
                     downY[0] = event.getRawY();
                     dragging[0] = false;
                     tracker[0] = VelocityTracker.obtain();
-                    tracker[0].addMovement(event);
+                    trackOnScreen(tracker[0], event);
                     v.getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
                 case MotionEvent.ACTION_MOVE: {
-                    tracker[0].addMovement(event);
+                    trackOnScreen(tracker[0], event);
                     float dy = event.getRawY() - downY[0];
                     if (!dragging[0] && dy > slop) {
                         // Take over from a running present animation without a jump.
@@ -3164,7 +3164,7 @@ public final class MainActivity extends Activity {
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL: {
-                    tracker[0].addMovement(event);
+                    trackOnScreen(tracker[0], event);
                     tracker[0].computeCurrentVelocity(1000);
                     float velocity = tracker[0].getYVelocity();
                     tracker[0].recycle();
@@ -3194,6 +3194,17 @@ public final class MainActivity extends Activity {
                     return false;
             }
         });
+    }
+
+    /**
+     * Feeds the tracker screen coordinates. The header rides the sheet the finger
+     * is dragging, so in its own coordinates the finger hardly moves.
+     */
+    private static void trackOnScreen(VelocityTracker tracker, MotionEvent event) {
+        MotionEvent onScreen = MotionEvent.obtain(event);
+        onScreen.setLocation(event.getRawX(), event.getRawY());
+        tracker.addMovement(onScreen);
+        onScreen.recycle();
     }
 
     private LinearLayout buildSheetActions() {
