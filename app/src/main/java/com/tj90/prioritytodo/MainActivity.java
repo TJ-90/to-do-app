@@ -1768,7 +1768,7 @@ public final class MainActivity extends Activity {
         circle.setBackground(ring);
         final boolean[] completing = new boolean[1];
         circle.setOnClickListener(v -> {
-            if (completing[0]) {
+            if (completing[0] || commits.holds(task.id)) {
                 return;
             }
             completing[0] = true;
@@ -1782,7 +1782,7 @@ public final class MainActivity extends Activity {
             confettiView.burst(cx, cy, CONFETTI_COLORS);
             // Fill with the rank color and pop; the data change follows the animation.
             ring.setColor(color);
-            Runnable commit = commits.begin(() -> completeTask(task.id));
+            Runnable commit = commits.begin(task.id, () -> completeTask(task.id));
             v.animate().scaleX(RING_POP_SCALE).scaleY(RING_POP_SCALE)
                     .setDuration(Design.Motion.FAST).setInterpolator(Design.Motion.bouncy())
                     .withEndAction(() -> commits.finish(commit)).start();
@@ -2065,15 +2065,16 @@ public final class MainActivity extends Activity {
                     handler.removeCallbacks(longPress[0]);
                     setHighlight(v, false);
                     float dx = event.getRawX() - startX[0];
-                    if (moved[0] && armed[0]) {
+                    // A task with a change already in flight (its ring, or its other card) snaps back.
+                    if (moved[0] && armed[0] && !commits.holds(id)) {
                         committed[0] = true;
                         int dir = dx > 0 ? 1 : -1;
                         if (dir == completeDir()) {
                             Design.Haptic.CONFIRM.perform(v);
-                            animateRowOut(v, dir, () -> completeTask(id));
+                            animateRowOut(v, dir, id, () -> completeTask(id));
                         } else {
                             Design.Haptic.SOFT.perform(v);
-                            animateRowOut(v, dir, () -> laterTask(id));
+                            animateRowOut(v, dir, id, () -> laterTask(id));
                         }
                     } else if (!moved[0] && !longPressed[0]
                             && event.getActionMasked() == MotionEvent.ACTION_UP) {
@@ -2118,8 +2119,8 @@ public final class MainActivity extends Activity {
         reveal.setText(isComplete ? "DONE" : "LATER");
     }
 
-    private void animateRowOut(View fg, int dir, Runnable after) {
-        Runnable commit = commits.begin(after);
+    private void animateRowOut(View fg, int dir, String taskId, Runnable after) {
+        Runnable commit = commits.begin(taskId, after);
         fg.animate().translationX(dir * fg.getWidth()).setDuration(Design.Motion.STANDARD)
                 .setInterpolator(Design.Motion.easeOut())
                 .withEndAction(() -> commits.finish(commit)).start();
