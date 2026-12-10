@@ -402,4 +402,24 @@ public final class TodoTaskTest {
         task.snoozed = snoozed;
         return task;
     }
+
+    @Test
+    public void adjustPanelOpensOnlyOnceTheKeyboardHasLeft() {
+        assertEquals(MainActivity.AdjustSwap.WAIT, MainActivity.adjustSwap(true, true, true));
+        assertEquals(MainActivity.AdjustSwap.SETTLE, MainActivity.adjustSwap(true, true, false));
+    }
+
+    @Test
+    public void adjustPanelClosesOnlyOnceTheKeyboardHasArrived() {
+        assertEquals(MainActivity.AdjustSwap.WAIT, MainActivity.adjustSwap(false, true, false));
+        assertEquals(MainActivity.AdjustSwap.SETTLE, MainActivity.adjustSwap(false, true, true));
+    }
+
+    @Test
+    public void adjustPanelYieldsWhenTheKeyboardComesBackOnItsOwn() {
+        assertEquals(MainActivity.AdjustSwap.YIELD_TO_KEYBOARD, MainActivity.adjustSwap(true, false, true));
+        assertEquals(MainActivity.AdjustSwap.WAIT, MainActivity.adjustSwap(true, false, false));
+        assertEquals(MainActivity.AdjustSwap.WAIT, MainActivity.adjustSwap(false, false, true));
+        assertEquals(MainActivity.AdjustSwap.WAIT, MainActivity.adjustSwap(false, false, false));
+    }
 }

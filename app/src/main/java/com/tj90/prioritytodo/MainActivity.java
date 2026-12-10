@@ -220,6 +220,13 @@ public final class MainActivity extends Activity {
     private LinearLayout chipsContainer;
     private TextView commitButton;
     private boolean detailsAnimating;
+    // The Adjust panel and the keyboard take turns in the same space under the sheet.
+    private boolean adjustPanelShown;
+    private boolean adjustAwaitingKeyboard;
+    private boolean adjustReturnsToKeyboard;
+    private boolean sheetKeyboardUp;
+    private int adjustPanelMinHeightPx;
+    private final Runnable adjustSwapFallback = this::settleAdjustPanel;
     private ViewTreeObserver.OnGlobalLayoutListener sheetKeyboardLayoutListener;
 
     // ---- lists / categories ----
@@ -2873,7 +2880,8 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         sheetPanel = new KeyboardAwareSheetPanel(this);
-        sheetPanel.setPadding(dp(18), dp(8), dp(18), dp(18));
+        sheetPanel.setPadding(dp(SHEET_EDGE), dp(8), dp(SHEET_EDGE), dp(SHEET_EDGE));
+        sheetPanel.setClipToPadding(false); // the Adjust panel bleeds to the sheet's edges
         GradientDrawable panelBg = new GradientDrawable();
         panelBg.setColor(palette.surface);
         float sheetRadius = dp(Design.Radius.SHEET);
@@ -2894,6 +2902,11 @@ public final class MainActivity extends Activity {
         sheetPanel.addView(sheetScroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         sheetPanel.addView(buildSheetActions(), matchWrap(0, 12, 0, 0));
+        adjustAwaitingKeyboard = false;
+        handler.removeCallbacks(adjustSwapFallback);
+        chipsContainer = buildAdjustPanel();
+        sheetPanel.addView(chipsContainer,
+                matchWrap(-SHEET_EDGE, ADJUST_PANEL_GAP, -SHEET_EDGE, -SHEET_EDGE));
         updateSheetDynamic();
 
         sheetOverlay.addView(sheetPanel, panelParams);
@@ -3110,11 +3123,6 @@ public final class MainActivity extends Activity {
         detailsToggle.setPadding(dp(12), 0, dp(12), 0);
         toggleRow.addView(detailsToggle, wrap(0, 0, 0, 0));
         content.addView(toggleRow, matchWrap(0, 10, 0, 0));
-
-        chipsContainer = vertical();
-        chipsContainer.setPadding(dp(10), dp(10), dp(10), dp(10));
-        chipsContainer.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
-        content.addView(chipsContainer, matchWrap(0, 8, 0, 0));
 
         if ("edit".equals(sheetMode)) {
             TextView del = text("Delete task", Design.Type.FOOTNOTE_STRONG, PriorityPalette.IMMEDIATE);
@@ -3389,8 +3397,12 @@ public final class MainActivity extends Activity {
         renderReminderSettings();
 
         if (!detailsAnimating) {
+            if (!adjustAwaitingKeyboard) {
+                adjustPanelShown = detailsExpanded;
+            }
             chipsContainer.removeAllViews();
-            chipsContainer.setVisibility(detailsExpanded ? View.VISIBLE : View.GONE);
+            chipsContainer.setVisibility(adjustPanelShown ? View.VISIBLE : View.GONE);
+            chipsContainer.setMinimumHeight(adjustPanelMinHeightPx);
             chipsContainer.setAlpha(1f);
             chipsContainer.setScaleY(1f);
             ViewGroup.LayoutParams params = chipsContainer.getLayoutParams();
@@ -3398,7 +3410,7 @@ public final class MainActivity extends Activity {
                 params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 chipsContainer.setLayoutParams(params);
             }
-            if (detailsExpanded) {
+            if (adjustPanelShown) {
                 buildChips(chipsContainer);
             }
         }
@@ -3472,19 +3484,46 @@ public final class MainActivity extends Activity {
         }
         boolean expand = !detailsExpanded;
         detailsExpanded = expand;
+        handler.removeCallbacks(adjustSwapFallback);
+        adjustAwaitingKeyboard = false;
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        boolean swapsWithKeyboard;
+        if (expand) {
+            // The panel opens where the keyboard is, so the keyboard leaves first.
+            adjustReturnsToKeyboard = sheetKeyboardUp;
+            swapsWithKeyboard = sheetKeyboardUp;
+            if (imm != null && sheetInput != null) {
+                imm.hideSoftInputFromWindow(sheetInput.getWindowToken(), 0);
+            }
+        } else {
+            swapsWithKeyboard = adjustReturnsToKeyboard && imm != null && sheetInput != null;
+            if (swapsWithKeyboard) {
+                sheetInput.requestFocus();
+                imm.showSoftInput(sheetInput, InputMethodManager.SHOW_IMPLICIT);
+            }
+        }
+        if (swapsWithKeyboard) {
+            // Swap in the layout pass that moves the sheet, so its top edge stays put.
+            adjustAwaitingKeyboard = true;
+            handler.postDelayed(adjustSwapFallback, Design.Motion.SLOW);
+            updateSheetDynamic();
+            return;
+        }
         detailsAnimating = true;
         updateSheetDynamic();
 
         if (expand) {
+            adjustPanelShown = true;
             chipsContainer.removeAllViews();
             buildChips(chipsContainer);
+            chipsContainer.setMinimumHeight(adjustPanelMinHeightPx);
             chipsContainer.setVisibility(View.VISIBLE);
             chipsContainer.setAlpha(0f);
             chipsContainer.setScaleY(0.96f);
             chipsContainer.setPivotY(0f);
             int width = chipsContainer.getWidth();
             if (width <= 0 && sheetPanel != null) {
-                width = sheetPanel.getWidth() - dp(36);
+                width = sheetPanel.getWidth();
             }
             int widthSpec = View.MeasureSpec.makeMeasureSpec(Math.max(1, width), View.MeasureSpec.EXACTLY);
             int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
@@ -3493,6 +3532,59 @@ public final class MainActivity extends Activity {
         } else {
             animateDetailsHeight(Math.max(1, chipsContainer.getHeight()), 0, false);
         }
+    }
+
+    /** The keyboard has arrived or left, or never will: show or hide the panel to match. */
+    private void settleAdjustPanel() {
+        handler.removeCallbacks(adjustSwapFallback);
+        boolean wasAwaiting = adjustAwaitingKeyboard;
+        adjustAwaitingKeyboard = false;
+        if (wasAwaiting && chipsContainer != null && sheetOverlay != null) {
+            updateSheetDynamic();
+        }
+    }
+
+    private void reconcileAdjustPanelWithKeyboard() {
+        if (chipsContainer == null || detailsAnimating) {
+            return;
+        }
+        switch (adjustSwap(detailsExpanded, adjustAwaitingKeyboard, sheetKeyboardUp)) {
+            case SETTLE:
+                settleAdjustPanel();
+                break;
+            case YIELD_TO_KEYBOARD:
+                detailsExpanded = false;
+                updateSheetDynamic();
+                break;
+            default:
+                break;
+        }
+    }
+
+    enum AdjustSwap { WAIT, SETTLE, YIELD_TO_KEYBOARD }
+
+    /** What a keyboard change means for the Adjust panel, which shares the keyboard's space. */
+    static AdjustSwap adjustSwap(boolean panelWanted, boolean awaitingKeyboard, boolean keyboardUp) {
+        if (awaitingKeyboard) {
+            // Opening waits for the keyboard to leave; closing waits for it to arrive.
+            return panelWanted != keyboardUp ? AdjustSwap.SETTLE : AdjustSwap.WAIT;
+        }
+        // A field was tapped while the panel was open: the keyboard gets the space back.
+        return panelWanted && keyboardUp ? AdjustSwap.YIELD_TO_KEYBOARD : AdjustSwap.WAIT;
+    }
+
+    private static final int SHEET_EDGE = 18;
+    private static final int ADJUST_PANEL_GAP = 12;
+    private static final int ADJUST_CONTROL_HEIGHT = 52;
+
+    /** Impact, effort and flags, opened where the keyboard was so they sit under the thumb. */
+    private LinearLayout buildAdjustPanel() {
+        LinearLayout panel = vertical();
+        panel.setGravity(Gravity.CENTER_VERTICAL);
+        panel.setPadding(dp(SHEET_EDGE), dp(14), dp(SHEET_EDGE), dp(SHEET_EDGE));
+        panel.setBackgroundColor(palette.soft);
+        panel.setVisibility(View.GONE);
+        return panel;
     }
 
     private void animateDetailsHeight(int from, int to, boolean expanding) {
@@ -3538,8 +3630,8 @@ public final class MainActivity extends Activity {
     }
 
     private void buildChips(LinearLayout container) {
-        container.addView(impactEffortRow("impact"), matchWrap(0, 0, 0, 8));
-        container.addView(impactEffortRow("effort"), matchWrap(0, 0, 0, 10));
+        container.addView(impactEffortRow("impact"), matchWrap(0, 0, 0, 14));
+        container.addView(impactEffortRow("effort"), matchWrap(0, 0, 0, 14));
         LinearLayout flags = horizontal();
         TextView quick = flagButton("Quick win", Glyph.BOLT, draftQuick,
                 palette.accent, palette.accentInk);
@@ -3557,61 +3649,72 @@ public final class MainActivity extends Activity {
             draftUrgent = !draftUrgent;
             updateSheetDynamic();
         });
-        flags.addView(quick, weight(1, 0, 0, 6, 0));
+        flags.addView(quick, weight(1, 0, 0, 8, 0));
         flags.addView(urgent, weight(1, 0, 0, 0, 0));
         container.addView(flags, matchWrap(0, 0, 0, 0));
     }
 
     private TextView flagButton(String label, String glyph, boolean active, int activeBg, int activeInk) {
-        int ink = active ? activeInk : palette.sub;
-        TextView flag = text(label, Design.Type.FOOTNOTE_STRONG, ink);
+        int ink = active ? activeInk : palette.ink;
+        TextView flag = text(label, active ? Design.Type.BODY_STRONG : Design.Type.BODY, ink);
         flag.setGravity(Gravity.CENTER);
-        flag.setMinHeight(dp(40));
+        flag.setMinHeight(dp(ADJUST_CONTROL_HEIGHT));
         flag.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                new Glyph(glyph, dp(15), ink, 2.2f), null, null, null);
+                new Glyph(glyph, dp(16), ink, 2.2f), null, null, null);
         flag.setCompoundDrawablePadding(dp(6));
         flag.setPadding(dp(12), 0, dp(12), 0);
-        flag.setBackground(rounded(active ? activeBg : palette.surface, Design.Radius.CONTROL));
+        flag.setBackground(rounded(active ? activeBg : palette.chip, Design.Radius.CONTROL));
         flag.setContentDescription(label + (active ? ", on" : ", off"));
         return flag;
     }
 
+    /** A labelled three-way choice whose segments are full thumb-sized targets. */
     private LinearLayout impactEffortRow(String field) {
-        LinearLayout row = horizontal();
-        TextView label = text("impact".equals(field) ? "IMPACT" : "EFFORT", Design.Type.KICKER, palette.heroSub);
-        label.setMinWidth(dp(62));
-        row.addView(label, wrap(2, 0, 4, 0));
-        String[][] opts = {{"High", TodoTask.HIGH}, {"Medium", TodoTask.MEDIUM}, {"Low", TodoTask.LOW}};
-        for (int i = 0; i < opts.length; i++) {
-            String optionLabel = opts[i][0];
-            String val = opts[i][1];
-            boolean active = "impact".equals(field) ? draftImpact.equals(val) : draftEffort.equals(val);
-            TextView chip = text(optionLabel, active ? Design.Type.FOOTNOTE_STRONG : Design.Type.FOOTNOTE, active ? palette.accentInk : palette.sub);
-            chip.setGravity(Gravity.CENTER);
-            chip.setMinHeight(dp(40));
-            chip.setSingleLine(true);
-            chip.setBackground(rounded(active ? palette.accent : palette.surface, Design.Radius.CONTROL));
-            if (active) {
-                chip.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                        new Glyph(Glyph.CHECK, dp(14), palette.accentInk, 2.6f), null, null, null);
-                chip.setCompoundDrawablePadding(dp(4));
-                chip.setPadding(dp(8), 0, dp(10), 0);
-            }
-            chip.setContentDescription(("impact".equals(field) ? "Impact " : "Effort ")
+        boolean impact = "impact".equals(field);
+        LinearLayout group = vertical();
+        LinearLayout heading = horizontal();
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.addView(text(impact ? "Impact" : "Effort", Design.Type.BODY_STRONG, palette.ink),
+                weight(1, 2, 0, 8, 0));
+        TextView hint = text(impact ? "How much does it matter?" : "How much work is it?",
+                Design.Type.FOOTNOTE, palette.sub);
+        hint.setMaxLines(1);
+        hint.setEllipsize(TextUtils.TruncateAt.END);
+        heading.addView(hint, wrap(0, 0, 2, 0));
+        group.addView(heading, matchWrap(0, 0, 0, 6));
+
+        LinearLayout track = horizontal();
+        track.setPadding(dp(4), dp(4), dp(4), dp(4));
+        track.setBackground(rounded(palette.chip, Design.Radius.CONTROL));
+        String[][] opts = {{"Low", TodoTask.LOW}, {"Medium", TodoTask.MEDIUM}, {"High", TodoTask.HIGH}};
+        for (String[] opt : opts) {
+            String optionLabel = opt[0];
+            String val = opt[1];
+            boolean active = impact ? draftImpact.equals(val) : draftEffort.equals(val);
+            TextView segment = text(optionLabel, active ? Design.Type.BODY_STRONG : Design.Type.BODY,
+                    active ? palette.accentInk : palette.ink);
+            segment.setGravity(Gravity.CENTER);
+            // Not setSingleLine: it resets the minimum height to one line of text.
+            segment.setMaxLines(1);
+            segment.setEllipsize(TextUtils.TruncateAt.END);
+            segment.setMinHeight(dp(ADJUST_CONTROL_HEIGHT));
+            segment.setBackground(active ? rounded(palette.accent, Design.Radius.SMALL) : null);
+            segment.setContentDescription((impact ? "Impact " : "Effort ")
                     + optionLabel + (active ? ", selected" : ""));
-            pressScale(chip);
-            chip.setOnClickListener(v -> {
+            pressScale(segment);
+            segment.setOnClickListener(v -> {
                 Design.Haptic.TICK.perform(v);
-                if ("impact".equals(field)) {
+                if (impact) {
                     draftImpact = val;
                 } else {
                     draftEffort = val;
                 }
                 updateSheetDynamic();
             });
-            row.addView(chip, weight(1, 0, 0, i < opts.length - 1 ? 6 : 0, 0));
+            track.addView(segment, weight(1, 0, 0, 0, 0));
         }
-        return row;
+        group.addView(track, matchWrap(0, 0, 0, 0));
+        return group;
     }
 
     private void buildRepeatControls(LinearLayout row) {
@@ -3979,6 +4082,12 @@ public final class MainActivity extends Activity {
         int contentKeyboardInset = Math.max(0, keyboardInsetPx - root.getPaddingBottom());
         SheetKeyboardFrame frame = sheetKeyboardFrame(
                 contentHeight, contentKeyboardInset, dp(8), dp(12), dp(180));
+        sheetKeyboardUp = contentKeyboardInset > 0;
+        if (sheetKeyboardUp) {
+            // Tall enough that swapping it for the keyboard leaves the sheet's top edge in place.
+            adjustPanelMinHeightPx = frame.bottomMarginPx + dp(SHEET_EDGE) - dp(ADJUST_PANEL_GAP);
+        }
+        reconcileAdjustPanelWithKeyboard();
         ViewGroup.LayoutParams rawParams = sheetPanel.getLayoutParams();
         if (!(rawParams instanceof FrameLayout.LayoutParams)) {
             return;

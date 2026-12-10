@@ -490,6 +490,82 @@ with open(f"{SCREENSHOT_DIR}/initial-list-pill-center.txt", "w") as f:
     f.write(f"{x} {y}\n")
 PY
 
+# Adjust opens a panel in the keyboard's place: its controls must be thumb-sized and in the lower half.
+tap_ui_label /sdcard/window-adjust-closed.xml "$SCREENSHOT_DIR/window-adjust-closed.xml" "Adjust"
+sleep 1
+adb exec-out screencap -p > "$SCREENSHOT_DIR/02a-adjust-panel.png"
+snapshot_ui window-adjust-open
+python3 - <<'PY'
+import re
+import xml.etree.ElementTree as ET
+
+root = ET.parse("app/build/verification-screenshots/window-adjust-open.xml").getroot()
+def bounds(node):
+    return list(map(int, re.findall(r"\d+", node.attrib["bounds"])))
+by_label = {}
+for node in root.iter("node"):
+    for value in (node.attrib.get("content-desc", ""), node.attrib.get("text", "")):
+        if value:
+            by_label.setdefault(value, node)
+screen_height = max(bounds(node)[3] for node in root.iter("node"))
+commit = by_label.get("Add task")
+if commit is None:
+    raise AssertionError(f"Adjust panel hid the Add task button; visible: {sorted(by_label)!r}")
+commit_height = bounds(commit)[3] - bounds(commit)[1]
+controls = ["Impact Low, selected", "Impact Medium", "Impact High",
+            "Effort Low, selected", "Effort Medium", "Effort High",
+            "Quick win, on", "Urgent, off"]
+for label in controls:
+    node = by_label.get(label)
+    if node is None:
+        raise AssertionError(f"Adjust panel is missing {label!r}; visible: {sorted(by_label)!r}")
+    x1, y1, x2, y2 = bounds(node)
+    if y2 - y1 < commit_height * 0.9:
+        raise AssertionError(f"{label!r} is {y2 - y1}px tall; expected about the {commit_height}px Add task button")
+    if (y1 + y2) // 2 < screen_height // 2:
+        raise AssertionError(f"{label!r} sits at y={(y1 + y2) // 2}, above the middle of a {screen_height}px screen")
+PY
+tap_ui_label /sdcard/window-adjust-pick.xml "$SCREENSHOT_DIR/window-adjust-pick.xml" "Impact High"
+sleep 1
+assert_ui_labels window-adjust-picked "Impact High, selected" "Impact Low"
+
+# Tapping the title brings the keyboard back, and the panel gives the space up.
+tap_ui_label /sdcard/window-adjust-title.xml "$SCREENSHOT_DIR/window-adjust-title.xml" "What needs doing?"
+sleep 2
+if ! adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
+  echo "Adjust panel regression requires the soft keyboard to reopen from the title field" >&2
+  exit 1
+fi
+snapshot_ui window-adjust-yielded
+python3 - <<'PY'
+import xml.etree.ElementTree as ET
+
+root = ET.parse("app/build/verification-screenshots/window-adjust-yielded.xml").getroot()
+labels = {value for node in root.iter("node")
+          for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")) if value}
+if any(label.startswith(("Impact ", "Effort ")) for label in labels):
+    raise AssertionError(f"Adjust panel stayed open under the keyboard: {sorted(labels)!r}")
+PY
+
+# From the keyboard, Adjust swaps the keyboard for the panel.
+tap_ui_label /sdcard/window-adjust-from-keyboard.xml "$SCREENSHOT_DIR/window-adjust-from-keyboard.xml" "Adjust"
+sleep 2
+if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
+  echo "Adjust must dismiss the soft keyboard before showing its panel" >&2
+  exit 1
+fi
+adb exec-out screencap -p > "$SCREENSHOT_DIR/02a2-adjust-panel-from-keyboard.png"
+assert_ui_labels window-adjust-swapped "Impact High, selected" "Effort Low, selected" "Add task"
+tap_ui_label /sdcard/window-adjust-restore.xml "$SCREENSHOT_DIR/window-adjust-restore.xml" "Impact Low"
+sleep 1
+assert_ui_labels window-adjust-restored "Impact Low, selected"
+tap_ui_label /sdcard/window-adjust-title-again.xml "$SCREENSHOT_DIR/window-adjust-title-again.xml" "What needs doing?"
+sleep 2
+if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
+  adb shell input keyevent KEYCODE_BACK || true
+  sleep 1
+fi
+
 # Reminder controls are progressive: open settings, choose a schedule, then edit recurrence.
 tap_ui_label /sdcard/window-reminder-closed.xml "$SCREENSHOT_DIR/window-reminder-closed.xml" "Set reminder"
 sleep 1
