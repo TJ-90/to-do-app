@@ -178,6 +178,7 @@ public final class MainActivity extends Activity {
     private Runnable toastUndoAction;
 
     private View cheerView;
+    private String cheerMessage;
     private Runnable cheerDismiss;
 
     // ---- sheet draft state ----
@@ -405,9 +406,10 @@ public final class MainActivity extends Activity {
 
     private void rebuildEverything() {
         commits.flush();
-        // The toast lives in the root that buildChrome replaces; carry it over with its Undo.
+        // The toast and the cheer chip live in the root that buildChrome replaces; carry them over.
         String carriedToast = toastMessage;
         Runnable carriedUndo = toastUndoAction;
+        String carriedCheer = cheerMessage;
         boolean reopenSheet = sheetOpen;
         if (sheetOpen) {
             removeSheetImmediate();
@@ -416,6 +418,9 @@ public final class MainActivity extends Activity {
         renderAll(false);
         if (carriedToast != null) {
             showToast(carriedToast, carriedUndo);
+        }
+        if (carriedCheer != null) {
+            showCheer(carriedCheer);
         }
         if (reopenSheet) {
             presentSheet();
@@ -2320,6 +2325,7 @@ public final class MainActivity extends Activity {
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         lp.bottomMargin = dp(HAND_CENTER.equals(hand) ? 152 : 86);
         cheerView = chip;
+        cheerMessage = msg;
         root.addView(cheerView, lp);
         chip.setAlpha(0f);
         chip.setScaleX(0.9f);
@@ -2335,6 +2341,7 @@ public final class MainActivity extends Activity {
             handler.removeCallbacks(cheerDismiss);
             cheerDismiss = null;
         }
+        cheerMessage = null;
         if (cheerView != null) {
             root.removeView(cheerView);
             cheerView = null;
