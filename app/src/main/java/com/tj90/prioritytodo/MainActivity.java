@@ -2200,8 +2200,8 @@ public final class MainActivity extends Activity {
 
     private void laterTask(String id) {
         TodoTask task = findTask(id);
-        if (task == null || task.snoozed) {
-            // Re-render so a row swiped off-screen inside the Later section snaps back.
+        if (task == null || task.completed || task.snoozed) {
+            // Re-render so a row that slid out for a change that no longer applies comes back.
             renderAll(false);
             return;
         }
