@@ -10,6 +10,8 @@ This repository contains a native Android app for a priority-based to-do system.
 - Local persistence: `app/src/main/java/com/tj90/prioritytodo/TaskStore.java`
 - Priority palette and rank colors: `app/src/main/java/com/tj90/prioritytodo/PriorityPalette.java`
 - Line icons (drawn, not font glyphs): `app/src/main/java/com/tj90/prioritytodo/Glyph.java`
+- Design tokens (type, radius, motion, haptics): `app/src/main/java/com/tj90/prioritytodo/Design.java`
+- Delayed gesture changes (run once, never lost): `app/src/main/java/com/tj90/prioritytodo/PendingCommit.java`
 - Reminder scheduling: `app/src/main/java/com/tj90/prioritytodo/ReminderScheduler.java`
 - Notification receiver: `app/src/main/java/com/tj90/prioritytodo/ReminderReceiver.java`
 - Android sync transport: `app/src/main/java/com/tj90/prioritytodo/SyncClient.java`
@@ -152,8 +154,34 @@ Do not change these constants, score math, or bucket thresholds unless the user 
 - The add sheet's Adjust controls (impact, effort, flags) open in a panel that
   takes the keyboard's place, so they sit under the thumb. Do not move them back
   inline above the keyboard, and keep each control `ADJUST_CONTROL_HEIGHT` tall.
+  Impact and effort read `Low`, `Medium`, `High` from left to right.
   On a `TextView`, `setSingleLine(true)` after `setMinHeight` resets the height
   to one line of text; use `setMaxLines(1)`.
+- The Adjust panel and the keyboard are mutually exclusive, and `adjustSwap(...)`
+  is the one place that decides what a keyboard change means. Adjust hides the
+  keyboard and shows the panel in the layout pass that moves the sheet, so the
+  sheet's top edge stays put; tapping a text field or `Done` brings the keyboard
+  back and closes the panel. The panel docks under the Cancel / Add task row when
+  the window is at least `ADJUST_DOCK_MIN_WINDOW` tall; in shorter windows
+  (landscape, split screen) it sits inside the scroll area so every control stays
+  reachable. While it is open the `Assumed …` summary row and its `Done` button
+  must stay visible.
+- Back peels one layer at a time on the sheet (`onSheetBack`): the Adjust panel
+  first, then the sheet. Anything that hides the keyboard on the sheet must be
+  peeled by Back before the sheet is, or one press throws away the typed draft.
+- A gesture that changes a task after an animation (the ring pop, a row sliding
+  out) goes through `PendingCommit`: `commits.begin(taskId, action)` holds the
+  change and `finish` / `flush` run it exactly once, even when the animation is
+  interrupted. `onPause` and `rebuildEverything` flush it. Before starting a
+  second gesture on a task, check `commits.holds(taskId)` and stand down, so one
+  task never carries two changes at once (ring and swipe, or hero and row).
+- The toast and the cheer chip are children of the root view that `buildChrome`
+  replaces. `rebuildEverything` carries them across; anything else parented to
+  the root that must outlive a theme, hand or search rebuild needs the same.
+- The sheet's grabber and title row drag the sheet. A release closes it when the
+  finger has travelled more than a quarter of the sheet's height or on a downward
+  flick; measure both from the finger on screen, not from the sheet's position,
+  because the header moves with the sheet.
 - Avoid decorative gradients, oversized cards, and unnecessary visual clutter.
 - Prefer clear spacing, readable hierarchy, direct controls, and stable touch targets.
 
@@ -251,7 +279,9 @@ If the Android SDK cannot be downloaded (some sandboxes block
 `org.robolectric:android-all` jar from Maven Central with a stub `R` class for
 the referenced resources, then run the JUnit tests with that jar, `junit`, and
 `org.json` on the classpath. This catches compile and model regressions only;
-lint, layout, and device behavior still need CI.
+lint, layout, and device behavior still need CI. The API 36 `android-all` jar is
+Java 21 bytecode, so JDK 17 cannot read it; with JDK 17 compile against
+`android.jar` from the platform zip (`platform-36_r02.zip`) instead.
 
 The emulator smoke scripts tap exact text and content-description labels. When
 you rename a visible label or content description, search `.github/scripts/`
@@ -276,6 +306,15 @@ If local Android tooling is unavailable, push to a `main`, `codex/**`, or `claud
 - launch, large-font, three-field sync setup, add-sheet keyboard,
   multiline-details persistence, inline list creation, task movement, task-add,
   and completion checks
+- Adjust panel checks: opened with the keyboard hidden and from the keyboard,
+  every control about as tall as `Add task` and in the lower half of the screen,
+  the summary row still visible, Back closing the panel but not the sheet, and
+  the keyboard returning from the title field and from `Done`
+
+Each workflow run signs its debug APK with a fresh debug key. Android will not
+install one run's APK over another's, so installing a new build on a phone means
+uninstalling the old one first. Uninstalling deletes the tasks stored in the
+app; export to CSV or sync before doing it.
 
 For production checks, verify all of these without exposing credentials:
 
