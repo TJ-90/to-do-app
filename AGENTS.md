@@ -149,6 +149,11 @@ Do not change these constants, score math, or bucket thresholds unless the user 
   a soft shadow, with a 1dp `line` stroke at night. Every tappable thing uses
   `pressScale` (buttons, pills, chips, icons) or `pressTint` (rows); haptics fire
   only at commit, threshold and toggle moments.
+- The add sheet's Adjust controls (impact, effort, flags) open in a panel that
+  takes the keyboard's place, so they sit under the thumb. Do not move them back
+  inline above the keyboard, and keep each control `ADJUST_CONTROL_HEIGHT` tall.
+  On a `TextView`, `setSingleLine(true)` after `setMinHeight` resets the height
+  to one line of text; use `setMaxLines(1)`.
 - Avoid decorative gradients, oversized cards, and unnecessary visual clutter.
 - Prefer clear spacing, readable hierarchy, direct controls, and stable touch targets.
 

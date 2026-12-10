@@ -226,7 +226,8 @@ public final class MainActivity extends Activity {
     private boolean adjustReturnsToKeyboard;
     private boolean sheetKeyboardUp;
     private int adjustPanelMinHeightPx;
-    private final Runnable adjustSwapFallback = this::settleAdjustPanel;
+    private boolean adjustPanelDocked;
+    private final Runnable adjustSwapFallback = this::abandonAdjustSwap;
     private ViewTreeObserver.OnGlobalLayoutListener sheetKeyboardLayoutListener;
 
     // ---- lists / categories ----
@@ -2896,6 +2897,9 @@ public final class MainActivity extends Activity {
         sheetScroll.setFillViewport(false);
         sheetScroll.setVerticalScrollBarEnabled(false);
         LinearLayout content = vertical();
+        int windowHeight = root.getHeight() > 0 ? root.getHeight()
+                : getResources().getDisplayMetrics().heightPixels;
+        adjustPanelDocked = windowHeight >= dp(ADJUST_DOCK_MIN_WINDOW);
         buildSheetContent(content);
         sheetScroll.addView(content, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
@@ -2904,9 +2908,11 @@ public final class MainActivity extends Activity {
         sheetPanel.addView(buildSheetActions(), matchWrap(0, 12, 0, 0));
         adjustAwaitingKeyboard = false;
         handler.removeCallbacks(adjustSwapFallback);
-        chipsContainer = buildAdjustPanel();
-        sheetPanel.addView(chipsContainer,
-                matchWrap(-SHEET_EDGE, ADJUST_PANEL_GAP, -SHEET_EDGE, -SHEET_EDGE));
+        if (adjustPanelDocked) {
+            chipsContainer = buildAdjustPanel();
+            sheetPanel.addView(chipsContainer,
+                    matchWrap(-SHEET_EDGE, ADJUST_PANEL_GAP, -SHEET_EDGE, -SHEET_EDGE));
+        }
         updateSheetDynamic();
 
         sheetOverlay.addView(sheetPanel, panelParams);
@@ -3123,6 +3129,12 @@ public final class MainActivity extends Activity {
         detailsToggle.setPadding(dp(12), 0, dp(12), 0);
         toggleRow.addView(detailsToggle, wrap(0, 0, 0, 0));
         content.addView(toggleRow, matchWrap(0, 10, 0, 0));
+
+        if (!adjustPanelDocked) {
+            // Too short to dock under the actions: the panel scrolls with the rest of the sheet.
+            chipsContainer = buildAdjustPanel();
+            content.addView(chipsContainer, matchWrap(0, 8, 0, 0));
+        }
 
         if ("edit".equals(sheetMode)) {
             TextView del = text("Delete task", Design.Type.FOOTNOTE_STRONG, PriorityPalette.IMMEDIATE);
@@ -3402,7 +3414,7 @@ public final class MainActivity extends Activity {
             }
             chipsContainer.removeAllViews();
             chipsContainer.setVisibility(adjustPanelShown ? View.VISIBLE : View.GONE);
-            chipsContainer.setMinimumHeight(adjustPanelMinHeightPx);
+            chipsContainer.setMinimumHeight(adjustPanelDocked ? adjustPanelMinHeightPx : 0);
             chipsContainer.setAlpha(1f);
             chipsContainer.setScaleY(1f);
             ViewGroup.LayoutParams params = chipsContainer.getLayoutParams();
@@ -3496,16 +3508,18 @@ public final class MainActivity extends Activity {
                 imm.hideSoftInputFromWindow(sheetInput.getWindowToken(), 0);
             }
         } else {
-            swapsWithKeyboard = adjustReturnsToKeyboard && imm != null && sheetInput != null;
+            View focused = sheetPanel == null ? null : sheetPanel.findFocus();
+            View field = focused instanceof EditText ? focused : sheetInput;
+            swapsWithKeyboard = adjustReturnsToKeyboard && imm != null && field != null;
             if (swapsWithKeyboard) {
-                sheetInput.requestFocus();
-                imm.showSoftInput(sheetInput, InputMethodManager.SHOW_IMPLICIT);
+                field.requestFocus();
+                imm.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
             }
         }
         if (swapsWithKeyboard) {
             // Swap in the layout pass that moves the sheet, so its top edge stays put.
             adjustAwaitingKeyboard = true;
-            handler.postDelayed(adjustSwapFallback, Design.Motion.SLOW);
+            handler.postDelayed(adjustSwapFallback, ADJUST_SWAP_TIMEOUT_MS);
             updateSheetDynamic();
             return;
         }
@@ -3516,14 +3530,14 @@ public final class MainActivity extends Activity {
             adjustPanelShown = true;
             chipsContainer.removeAllViews();
             buildChips(chipsContainer);
-            chipsContainer.setMinimumHeight(adjustPanelMinHeightPx);
+            chipsContainer.setMinimumHeight(adjustPanelDocked ? adjustPanelMinHeightPx : 0);
             chipsContainer.setVisibility(View.VISIBLE);
             chipsContainer.setAlpha(0f);
             chipsContainer.setScaleY(0.96f);
             chipsContainer.setPivotY(0f);
             int width = chipsContainer.getWidth();
             if (width <= 0 && sheetPanel != null) {
-                width = sheetPanel.getWidth();
+                width = sheetPanel.getWidth() - (adjustPanelDocked ? 0 : 2 * dp(SHEET_EDGE));
             }
             int widthSpec = View.MeasureSpec.makeMeasureSpec(Math.max(1, width), View.MeasureSpec.EXACTLY);
             int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
@@ -3542,6 +3556,14 @@ public final class MainActivity extends Activity {
         if (wasAwaiting && chipsContainer != null && sheetOverlay != null) {
             updateSheetDynamic();
         }
+    }
+
+    /** The keyboard never answered: stop waiting, and never put the panel on top of it. */
+    private void abandonAdjustSwap() {
+        if (adjustAwaitingKeyboard && detailsExpanded && sheetKeyboardUp) {
+            detailsExpanded = false;
+        }
+        settleAdjustPanel();
     }
 
     private void reconcileAdjustPanelWithKeyboard() {
@@ -3576,13 +3598,21 @@ public final class MainActivity extends Activity {
     private static final int SHEET_EDGE = 18;
     private static final int ADJUST_PANEL_GAP = 12;
     private static final int ADJUST_CONTROL_HEIGHT = 52;
+    private static final int ADJUST_SWAP_TIMEOUT_MS = 1500;
+    /** Below this window height (landscape, split screen) the panel scrolls with the sheet instead. */
+    private static final int ADJUST_DOCK_MIN_WINDOW = 520;
 
     /** Impact, effort and flags, opened where the keyboard was so they sit under the thumb. */
     private LinearLayout buildAdjustPanel() {
         LinearLayout panel = vertical();
         panel.setGravity(Gravity.CENTER_VERTICAL);
-        panel.setPadding(dp(SHEET_EDGE), dp(14), dp(SHEET_EDGE), dp(SHEET_EDGE));
-        panel.setBackgroundColor(palette.soft);
+        if (adjustPanelDocked) {
+            panel.setPadding(dp(SHEET_EDGE), dp(14), dp(SHEET_EDGE), dp(SHEET_EDGE));
+            panel.setBackgroundColor(palette.soft);
+        } else {
+            panel.setPadding(dp(12), dp(12), dp(12), dp(12));
+            panel.setBackground(rounded(palette.soft, Design.Radius.CONTROL));
+        }
         panel.setVisibility(View.GONE);
         return panel;
     }
@@ -4001,7 +4031,7 @@ public final class MainActivity extends Activity {
 
     private void registerSheetBack() {
         if (Build.VERSION.SDK_INT >= 33 && sheetBackCallback == null) {
-            sheetBackCallback = this::closeSheet;
+            sheetBackCallback = this::onSheetBack;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, sheetBackCallback);
         }
@@ -4019,10 +4049,20 @@ public final class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (sheetOpen) {
-            closeSheet();
+            onSheetBack();
             return;
         }
         super.onBackPressed();
+    }
+
+    /** Back peels one layer: the Adjust panel first, as it would the keyboard, then the sheet. */
+    private void onSheetBack() {
+        if (detailsExpanded && !detailsAnimating) {
+            adjustReturnsToKeyboard = false;
+            toggleDetailsAnimated();
+            return;
+        }
+        closeSheet();
     }
 
     // ===================== sheet helpers =====================
@@ -4105,6 +4145,14 @@ public final class MainActivity extends Activity {
 
     private void keepFocusedSheetFieldVisible() {
         if (sheetScroll == null || sheetInput == null) {
+            return;
+        }
+        if (adjustPanelShown && detailsSummary != null) {
+            // The panel leaves little room on a short screen: keep the summary and its
+            // Done button (or, undocked, the controls themselves) in view, not the text field.
+            View reveal = adjustPanelDocked ? (View) detailsSummary.getParent() : chipsContainer;
+            reveal.post(() -> reveal.requestRectangleOnScreen(
+                    new Rect(0, 0, reveal.getWidth(), reveal.getHeight()), false));
             return;
         }
         View focused = sheetPanel == null ? null : sheetPanel.findFocus();

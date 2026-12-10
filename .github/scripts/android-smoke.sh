@@ -508,6 +508,8 @@ for node in root.iter("node"):
         if value:
             by_label.setdefault(value, node)
 screen_height = max(bounds(node)[3] for node in root.iter("node"))
+if not any(label.startswith("Assumed:") for label in by_label) or "Done" not in by_label:
+    raise AssertionError(f"Adjust panel pushed its summary and Done button out of view: {sorted(by_label)!r}")
 commit = by_label.get("Add task")
 if commit is None:
     raise AssertionError(f"Adjust panel hid the Add task button; visible: {sorted(by_label)!r}")
@@ -529,38 +531,70 @@ tap_ui_label /sdcard/window-adjust-pick.xml "$SCREENSHOT_DIR/window-adjust-pick.
 sleep 1
 assert_ui_labels window-adjust-picked "Impact High, selected" "Impact Low"
 
-# Tapping the title brings the keyboard back, and the panel gives the space up.
+assert_adjust_panel_closed() {
+  snapshot_ui "$1"
+  python3 - "$SCREENSHOT_DIR/$1.xml" "$2" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+path, why = sys.argv[1:]
+labels = {value for node in ET.parse(path).getroot().iter("node")
+          for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")) if value}
+if any(label.startswith(("Impact ", "Effort ")) for label in labels):
+    raise AssertionError(f"{why}: Adjust panel still open: {sorted(labels)!r}")
+if "Add task" not in labels or "New task" not in labels:
+    raise AssertionError(f"{why}: the sheet and its draft are gone: {sorted(labels)!r}")
+PY
+}
+
+# Back peels the panel, as it would the keyboard; the sheet and its draft stay.
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+assert_adjust_panel_closed window-adjust-back "Back with the panel open"
+
+# Reopen from the summary row, then tap the title: the keyboard returns and the panel yields.
+tap_ui_label /sdcard/window-adjust-reopen.xml "$SCREENSHOT_DIR/window-adjust-reopen.xml" "Assumed:" prefix
+sleep 1
+assert_ui_labels window-adjust-reopened "Impact High, selected"
 tap_ui_label /sdcard/window-adjust-title.xml "$SCREENSHOT_DIR/window-adjust-title.xml" "What needs doing?"
 sleep 2
 if ! adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
   echo "Adjust panel regression requires the soft keyboard to reopen from the title field" >&2
   exit 1
 fi
-snapshot_ui window-adjust-yielded
+assert_adjust_panel_closed window-adjust-yielded "Keyboard reopened from the title"
+
+# From the keyboard, Adjust swaps the keyboard for the panel. On this short
+# screen the Adjust row sits below the fold while typing, so scroll to it first.
 python3 - <<'PY'
+import re
 import xml.etree.ElementTree as ET
 
 root = ET.parse("app/build/verification-screenshots/window-adjust-yielded.xml").getroot()
-labels = {value for node in root.iter("node")
-          for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")) if value}
-if any(label.startswith(("Impact ", "Effort ")) for label in labels):
-    raise AssertionError(f"Adjust panel stayed open under the keyboard: {sorted(labels)!r}")
+anchor = next(node for node in root.iter("node") if node.attrib.get("text") == "Add details")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", anchor.attrib["bounds"]))
+with open("app/build/verification-screenshots/adjust-scroll-swipe.txt", "w", encoding="utf-8") as out:
+    out.write(f"{(x1 + x2) // 2} {(y1 + y2) // 2} {max(0, (y1 + y2) // 2 - 320)}\n")
 PY
-
-# From the keyboard, Adjust swaps the keyboard for the panel.
-tap_ui_label /sdcard/window-adjust-from-keyboard.xml "$SCREENSHOT_DIR/window-adjust-from-keyboard.xml" "Adjust"
+read adjust_swipe_x adjust_swipe_from adjust_swipe_to < "$SCREENSHOT_DIR/adjust-scroll-swipe.txt"
+adb shell input swipe "$adjust_swipe_x" "$adjust_swipe_from" "$adjust_swipe_x" "$adjust_swipe_to" 400
+sleep 1
+tap_ui_label /sdcard/window-adjust-from-keyboard.xml "$SCREENSHOT_DIR/window-adjust-from-keyboard.xml" "Assumed:" prefix
 sleep 2
 if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
   echo "Adjust must dismiss the soft keyboard before showing its panel" >&2
   exit 1
 fi
 adb exec-out screencap -p > "$SCREENSHOT_DIR/02a2-adjust-panel-from-keyboard.png"
-assert_ui_labels window-adjust-swapped "Impact High, selected" "Effort Low, selected" "Add task"
+assert_ui_labels window-adjust-swapped "Impact High, selected" "Effort Low, selected" "Add task" "Done"
 tap_ui_label /sdcard/window-adjust-restore.xml "$SCREENSHOT_DIR/window-adjust-restore.xml" "Impact Low"
 sleep 1
 assert_ui_labels window-adjust-restored "Impact Low, selected"
-tap_ui_label /sdcard/window-adjust-title-again.xml "$SCREENSHOT_DIR/window-adjust-title-again.xml" "What needs doing?"
+
+# Done hands the space back: the panel opened from the keyboard, so the keyboard returns.
+tap_ui_label /sdcard/window-adjust-done.xml "$SCREENSHOT_DIR/window-adjust-done.xml" "Assumed:" prefix
 sleep 2
+assert_adjust_panel_closed window-adjust-done-closed "Done from the panel"
 if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
   adb shell input keyevent KEYCODE_BACK || true
   sleep 1
