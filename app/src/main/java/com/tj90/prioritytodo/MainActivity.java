@@ -173,6 +173,7 @@ public final class MainActivity extends Activity {
     private ConfettiView confettiView;
 
     private View toastView;
+    private String toastMessage;
     private Runnable toastDismiss;
     private Runnable toastUndoAction;
 
@@ -404,12 +405,18 @@ public final class MainActivity extends Activity {
 
     private void rebuildEverything() {
         commits.flush();
+        // The toast lives in the root that buildChrome replaces; carry it over with its Undo.
+        String carriedToast = toastMessage;
+        Runnable carriedUndo = toastUndoAction;
         boolean reopenSheet = sheetOpen;
         if (sheetOpen) {
             removeSheetImmediate();
         }
         buildChrome();
         renderAll(false);
+        if (carriedToast != null) {
+            showToast(carriedToast, carriedUndo);
+        }
         if (reopenSheet) {
             presentSheet();
         }
@@ -2239,6 +2246,7 @@ public final class MainActivity extends Activity {
 
     private void showToast(String msg, Runnable undoAction) {
         dismissToast(false);
+        toastMessage = msg;
         toastUndoAction = undoAction;
 
         // Inverted capsule: ink fill with surface text, so it reads in both themes.
@@ -2285,6 +2293,7 @@ public final class MainActivity extends Activity {
         }
         View leaving = toastView;
         toastView = null;
+        toastMessage = null;
         toastUndoAction = null;
         if (leaving == null) {
             return;
