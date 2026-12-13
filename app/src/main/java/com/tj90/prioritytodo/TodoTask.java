@@ -5,6 +5,7 @@ import org.json.JSONObject;
 
 import java.util.Calendar;
 import java.util.Locale;
+import java.util.TimeZone;
 import java.util.UUID;
 
 final class TodoTask {
@@ -66,6 +67,76 @@ final class TodoTask {
         }
         int byScore = Double.compare(second.score(), first.score());
         return byScore != 0 ? byScore : Long.compare(first.createdAt, second.createdAt);
+    }
+
+    /** A reminder that may be carried: task not completed, not snoozed, reminderAt > 0. */
+    boolean carriesReminder() {
+        return !completed && !snoozed && reminderAt > 0;
+    }
+
+    /**
+     * Moves a reminder from an earlier calendar day to the same clock time today.
+     * True when reminderAt changed. Leaves updatedAt alone.
+     */
+    boolean carryReminderToToday(long now, TimeZone zone) {
+        if (!carriesReminder()) {
+            return false;
+        }
+        Calendar today = Calendar.getInstance(zone);
+        today.setTimeInMillis(now);
+        clearTimeOfDay(today);
+        long startOfToday = today.getTimeInMillis();
+        if (reminderAt >= startOfToday) {
+            return false;
+        }
+        reminderAt = withClockOf(reminderAt, now, zone);
+        return true;
+    }
+
+    /** When this task's alarm should fire, 0 for none. reminderAt while it is still ahead; with carryOver, the next daily occurrence of its clock time. */
+    long nextAlarmAt(long now, boolean carryOver, TimeZone zone) {
+        if (completed || reminderAt <= 0) {
+            return 0;
+        }
+        if (reminderAt > now) {
+            return reminderAt;
+        }
+        if (carryOver && carriesReminder()) {
+            return nextDailyAt(reminderAt, now, zone);
+        }
+        return 0;
+    }
+
+    /** Next instant strictly after now that has clockSource's local hour/minute/second/ms. */
+    static long nextDailyAt(long clockSource, long now, TimeZone zone) {
+        long candidate = withClockOf(clockSource, now, zone);
+        if (candidate > now) {
+            return candidate;
+        }
+        Calendar next = Calendar.getInstance(zone);
+        next.setTimeInMillis(candidate);
+        next.add(Calendar.DAY_OF_MONTH, 1);
+        return next.getTimeInMillis();
+    }
+
+    /** The calendar day of dayOf, at the local clock time of clockSource. */
+    private static long withClockOf(long clockSource, long dayOf, TimeZone zone) {
+        Calendar clock = Calendar.getInstance(zone);
+        clock.setTimeInMillis(clockSource);
+        Calendar day = Calendar.getInstance(zone);
+        day.setTimeInMillis(dayOf);
+        day.set(Calendar.HOUR_OF_DAY, clock.get(Calendar.HOUR_OF_DAY));
+        day.set(Calendar.MINUTE, clock.get(Calendar.MINUTE));
+        day.set(Calendar.SECOND, clock.get(Calendar.SECOND));
+        day.set(Calendar.MILLISECOND, clock.get(Calendar.MILLISECOND));
+        return day.getTimeInMillis();
+    }
+
+    private static void clearTimeOfDay(Calendar calendar) {
+        calendar.set(Calendar.HOUR_OF_DAY, 0);
+        calendar.set(Calendar.MINUTE, 0);
+        calendar.set(Calendar.SECOND, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
     }
 
     String scoreLabel() {

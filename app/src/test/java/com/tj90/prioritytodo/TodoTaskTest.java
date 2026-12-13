@@ -14,6 +14,7 @@ import java.util.Calendar;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TimeZone;
 
 public final class TodoTaskTest {
     @Test
@@ -421,5 +422,166 @@ public final class TodoTaskTest {
         assertEquals(MainActivity.AdjustSwap.WAIT, MainActivity.adjustSwap(true, false, false));
         assertEquals(MainActivity.AdjustSwap.WAIT, MainActivity.adjustSwap(false, false, true));
         assertEquals(MainActivity.AdjustSwap.WAIT, MainActivity.adjustSwap(false, false, false));
+    }
+
+    private static final TimeZone KOLKATA = TimeZone.getTimeZone("Asia/Kolkata");
+    private static final TimeZone LOS_ANGELES = TimeZone.getTimeZone("America/Los_Angeles");
+
+    private static long at(TimeZone zone, int year, int month, int day, int hour, int minute) {
+        Calendar calendar = Calendar.getInstance(zone);
+        calendar.clear();
+        calendar.set(year, month - 1, day, hour, minute, 0);
+        return calendar.getTimeInMillis();
+    }
+
+    private static TodoTask reminderTask(long reminderAt) {
+        TodoTask task = new TodoTask();
+        task.reminderAt = reminderAt;
+        return task;
+    }
+
+    @Test
+    public void overdueReminderMovesToTodayAtTheSameClockTime() {
+        for (int nowHour : new int[] {8, 10}) {
+            TodoTask task = reminderTask(at(KOLKATA, 2026, 12, 12, 9, 0));
+
+            boolean changed = task.carryReminderToToday(at(KOLKATA, 2026, 12, 13, nowHour, 0), KOLKATA);
+
+            assertTrue(changed);
+            assertEquals(at(KOLKATA, 2026, 12, 13, 9, 0), task.reminderAt);
+        }
+    }
+
+    @Test
+    public void veryOldReminderMovesToTodayAtTheSameClockTime() {
+        TodoTask task = reminderTask(at(KOLKATA, 2026, 12, 3, 17, 45));
+
+        assertTrue(task.carryReminderToToday(at(KOLKATA, 2026, 12, 13, 8, 0), KOLKATA));
+        assertEquals(at(KOLKATA, 2026, 12, 13, 17, 45), task.reminderAt);
+    }
+
+    @Test
+    public void reminderFromEarlierTodayFutureOrMissingStaysPut() {
+        long now = at(KOLKATA, 2026, 12, 13, 12, 0);
+        long earlierToday = at(KOLKATA, 2026, 12, 13, 7, 0);
+        long tomorrow = at(KOLKATA, 2026, 12, 14, 7, 0);
+
+        TodoTask passed = reminderTask(earlierToday);
+        TodoTask future = reminderTask(tomorrow);
+        TodoTask none = reminderTask(0);
+
+        assertFalse(passed.carryReminderToToday(now, KOLKATA));
+        assertFalse(future.carryReminderToToday(now, KOLKATA));
+        assertFalse(none.carryReminderToToday(now, KOLKATA));
+        assertEquals(earlierToday, passed.reminderAt);
+        assertEquals(tomorrow, future.reminderAt);
+        assertEquals(0, none.reminderAt);
+    }
+
+    @Test
+    public void completedAndSnoozedTasksAreNotCarried() {
+        long old = at(KOLKATA, 2026, 12, 12, 9, 0);
+        long now = at(KOLKATA, 2026, 12, 13, 8, 0);
+        TodoTask completed = reminderTask(old);
+        completed.completed = true;
+        TodoTask snoozed = reminderTask(old);
+        snoozed.snoozed = true;
+
+        assertFalse(completed.carryReminderToToday(now, KOLKATA));
+        assertFalse(snoozed.carryReminderToToday(now, KOLKATA));
+        assertEquals(old, completed.reminderAt);
+        assertEquals(old, snoozed.reminderAt);
+    }
+
+    @Test
+    public void repeatingTaskIsCarriedWithItsRepeatUnchanged() {
+        TodoTask task = reminderTask(at(KOLKATA, 2026, 12, 10, 9, 0));
+        task.reminderRepeatUnit = TodoTask.REPEAT_WEEK;
+        task.reminderRepeatEvery = 2;
+
+        assertTrue(task.carryReminderToToday(at(KOLKATA, 2026, 12, 13, 8, 0), KOLKATA));
+
+        assertEquals(at(KOLKATA, 2026, 12, 13, 9, 0), task.reminderAt);
+        assertEquals(TodoTask.REPEAT_WEEK, task.reminderRepeatUnit);
+        assertEquals(2, task.reminderRepeatEvery);
+    }
+
+    @Test
+    public void carryingTwiceOnTheSameDayChangesNothingTheSecondTime() {
+        TodoTask task = reminderTask(at(KOLKATA, 2026, 12, 12, 9, 0));
+        long now = at(KOLKATA, 2026, 12, 13, 8, 0);
+
+        assertTrue(task.carryReminderToToday(now, KOLKATA));
+        long carried = task.reminderAt;
+
+        assertFalse(task.carryReminderToToday(now, KOLKATA));
+        assertEquals(carried, task.reminderAt);
+    }
+
+    @Test
+    public void carryLandsOnTodayWhenTheClockTimeIsSkippedByDaylightSaving() {
+        // 2026-03-08 02:30 does not exist in Los Angeles; the clocks jump from 02:00 to 03:00.
+        TodoTask task = reminderTask(at(LOS_ANGELES, 2026, 3, 7, 2, 30));
+
+        assertTrue(task.carryReminderToToday(at(LOS_ANGELES, 2026, 3, 8, 12, 0), LOS_ANGELES));
+
+        Calendar carried = Calendar.getInstance(LOS_ANGELES);
+        carried.setTimeInMillis(task.reminderAt);
+        assertEquals(2026, carried.get(Calendar.YEAR));
+        assertEquals(Calendar.MARCH, carried.get(Calendar.MONTH));
+        assertEquals(8, carried.get(Calendar.DAY_OF_MONTH));
+    }
+
+    @Test
+    public void alarmIsTheReminderItselfWhileItIsStillAhead() {
+        long now = at(KOLKATA, 2026, 12, 13, 8, 0);
+        long ahead = at(KOLKATA, 2026, 12, 13, 9, 0);
+
+        assertEquals(ahead, reminderTask(ahead).nextAlarmAt(now, false, KOLKATA));
+        assertEquals(ahead, reminderTask(ahead).nextAlarmAt(now, true, KOLKATA));
+    }
+
+    @Test
+    public void passedReminderHasNoAlarmWithoutCarryOver() {
+        TodoTask task = reminderTask(at(KOLKATA, 2026, 12, 12, 9, 0));
+
+        assertEquals(0, task.nextAlarmAt(at(KOLKATA, 2026, 12, 13, 8, 0), false, KOLKATA));
+    }
+
+    @Test
+    public void carriedAlarmFiresTodayWhenTheClockTimeIsStillAhead() {
+        TodoTask task = reminderTask(at(KOLKATA, 2026, 12, 12, 9, 0));
+
+        assertEquals(at(KOLKATA, 2026, 12, 13, 9, 0),
+                task.nextAlarmAt(at(KOLKATA, 2026, 12, 13, 8, 0), true, KOLKATA));
+    }
+
+    @Test
+    public void carriedAlarmFiresTomorrowWhenTheClockTimeHasPassedToday() {
+        TodoTask task = reminderTask(at(KOLKATA, 2026, 12, 12, 9, 0));
+
+        assertEquals(at(KOLKATA, 2026, 12, 14, 9, 0),
+                task.nextAlarmAt(at(KOLKATA, 2026, 12, 13, 10, 0), true, KOLKATA));
+    }
+
+    @Test
+    public void completedOrSnoozedTaskHasNoCarriedAlarm() {
+        long old = at(KOLKATA, 2026, 12, 12, 9, 0);
+        long now = at(KOLKATA, 2026, 12, 13, 8, 0);
+        TodoTask completed = reminderTask(old);
+        completed.completed = true;
+        TodoTask snoozed = reminderTask(old);
+        snoozed.snoozed = true;
+
+        assertEquals(0, completed.nextAlarmAt(now, true, KOLKATA));
+        assertEquals(0, snoozed.nextAlarmAt(now, true, KOLKATA));
+    }
+
+    @Test
+    public void nextDailyAlarmIsStrictlyAfterNowEvenAtTheExactClockTime() {
+        long clock = at(KOLKATA, 2026, 12, 12, 9, 0);
+        long now = at(KOLKATA, 2026, 12, 13, 9, 0);
+
+        assertEquals(at(KOLKATA, 2026, 12, 14, 9, 0), TodoTask.nextDailyAt(clock, now, KOLKATA));
     }
 }
