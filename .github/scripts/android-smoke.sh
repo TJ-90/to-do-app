@@ -1610,6 +1610,71 @@ tap_ui_label /sdcard/window-theme-auto.xml "$SCREENSHOT_DIR/window-theme-auto.xm
 sleep 1
 capture_palette 16-restored-day day
 
+# Carry over overdue tasks: a reminder from 2023-11-14 shows its old date until the setting is on,
+# then shows today, and both the setting and the carried date survive a restart.
+adb shell am force-stop com.tj90.prioritytodo
+adb shell pm clear com.tj90.prioritytodo >/dev/null
+cat > /tmp/priority-todo-carry-prefs.xml <<'EOF'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="tasks">[{&quot;id&quot;:&quot;ci-carry-task&quot;,&quot;title&quot;:&quot;Carry_over_task&quot;,&quot;notes&quot;:&quot;&quot;,&quot;impact&quot;:&quot;H&quot;,&quot;effort&quot;:&quot;M&quot;,&quot;dependency&quot;:&quot;None&quot;,&quot;category&quot;:null,&quot;urgent&quot;:false,&quot;quickTask&quot;:false,&quot;snoozed&quot;:false,&quot;recurringMit&quot;:false,&quot;completed&quot;:false,&quot;createdAt&quot;:1700000000000,&quot;updatedAt&quot;:1700000000000,&quot;reminderAt&quot;:1699963200000,&quot;reminderRepeatUnit&quot;:&quot;none&quot;,&quot;reminderRepeatEvery&quot;:1}]</string>
+    <string name="categories">[]</string>
+</map>
+EOF
+cat > /tmp/priority-todo-carry-ui.xml <<'EOF'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="onboarded_v2" value="true" />
+</map>
+EOF
+adb shell run-as com.tj90.prioritytodo mkdir -p shared_prefs
+adb shell "run-as com.tj90.prioritytodo sh -c 'cat > shared_prefs/priority_todo_store.xml'" \
+  < /tmp/priority-todo-carry-prefs.xml
+adb shell "run-as com.tj90.prioritytodo sh -c 'cat > shared_prefs/priority_todo_ui.xml'" \
+  < /tmp/priority-todo-carry-ui.xml
+adb shell run-as com.tj90.prioritytodo chmod 600 shared_prefs/priority_todo_store.xml shared_prefs/priority_todo_ui.xml
+
+# The app prints reminders as M/d/yy in en-US; ask the device for both dates in its own zone.
+carry_old_date="$(adb shell date -d @1699963200 +%m/%d/%y | tr -d '\r' | sed 's#^0##; s#/0#/#')"
+carry_today="$(adb shell date +%m/%d/%y | tr -d '\r' | sed 's#^0##; s#/0#/#')"
+test "$carry_old_date" != "$carry_today"
+
+# assert_reminder_dates <snapshot> <present date> <absent date>: some visible text starts with the
+# first date and none starts with the second.
+assert_reminder_dates() {
+  snapshot_ui "$1"
+  python3 - "$SCREENSHOT_DIR/$1.xml" "$2" "$3" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+path, present, absent = sys.argv[1:]
+root = ET.parse(path).getroot()
+labels = {value for node in root.iter("node")
+          for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")) if value}
+assert any(label.startswith(present + ",") for label in labels), \
+    f"Expected a reminder starting {present!r}; visible labels: {sorted(labels)!r}"
+assert not any(label.startswith(absent + ",") for label in labels), \
+    f"Expected no reminder starting {absent!r}; visible labels: {sorted(labels)!r}"
+PY
+}
+
+adb shell am start -W -n com.tj90.prioritytodo/.MainActivity >/dev/null
+sleep 3
+assert_reminder_dates window-carry-off "$carry_old_date" "$carry_today"
+adb exec-out screencap -p > "$SCREENSHOT_DIR/17-carry-over-off.png"
+
+tap_ui_label /sdcard/window-carry-more.xml "$SCREENSHOT_DIR/window-carry-more.xml" "More options"
+sleep 1
+tap_ui_label /sdcard/window-carry-toggle.xml "$SCREENSHOT_DIR/window-carry-toggle.xml" "Carry over overdue tasks"
+sleep 2
+assert_reminder_dates window-carry-on "$carry_today" "$carry_old_date"
+adb exec-out screencap -p > "$SCREENSHOT_DIR/18-carry-over-on.png"
+
+adb shell am force-stop com.tj90.prioritytodo
+adb shell am start -W -n com.tj90.prioritytodo/.MainActivity >/dev/null
+sleep 3
+assert_reminder_dates window-carry-restart "$carry_today" "$carry_old_date"
+
 adb shell settings put system font_scale 1.0 || true
 adb shell wm size reset || true
 adb shell wm density reset || true
