@@ -87,6 +87,12 @@ Do not change these constants, score math, or bucket thresholds unless the user 
 - Preserve overdue recurring values when editing unrelated task fields. Expired
   one-off reminders may be cleared, but an edit must never silently disable a
   recurring series.
+- The opt-in `Carry over overdue tasks` item in More options is the one
+  exception to the no-advance rule above: `TodoTask.carryReminderToToday` moves
+  an unfinished, un-snoozed reminder from an earlier day to the same clock time
+  today, called at the top of `renderAll`. `ReminderScheduler` tags the alarm
+  with `EXTRA_CARRY_CLOCK` so `ReminderReceiver` re-arms it daily, and an
+  edit keeps a passed one-off reminder while the setting is on.
 - Keep Android and web reminder-aware ordering, calendar arithmetic,
   normalization, completion, Undo, and tombstone behavior aligned. Do not
   reintroduce automatic recurring rescheduling in `ReminderReceiver`.
