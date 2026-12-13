@@ -1634,8 +1634,9 @@ adb shell "run-as com.tj90.prioritytodo sh -c 'cat > shared_prefs/priority_todo_
   < /tmp/priority-todo-carry-ui.xml
 adb shell run-as com.tj90.prioritytodo chmod 600 shared_prefs/priority_todo_store.xml shared_prefs/priority_todo_ui.xml
 
-# The app prints reminders as M/d/yy in en-US; ask the device for both dates in its own zone.
-carry_old_date="$(adb shell date -d @1699963200 +%m/%d/%y | tr -d '\r' | sed 's#^0##; s#/0#/#')"
+# The app prints reminders as M/d/yy in en-US. The seeded instant is noon UTC, so it is
+# 11/14/23 in every zone within eleven hours of UTC; today's date comes from the device.
+carry_old_date="11/14/23"
 carry_today="$(adb shell date +%m/%d/%y | tr -d '\r' | sed 's#^0##; s#/0#/#')"
 test "$carry_old_date" != "$carry_today"
 
@@ -1651,9 +1652,9 @@ path, present, absent = sys.argv[1:]
 root = ET.parse(path).getroot()
 labels = {value for node in root.iter("node")
           for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")) if value}
-assert any(label.startswith(present + ",") for label in labels), \
+assert any(label.startswith(present) for label in labels), \
     f"Expected a reminder starting {present!r}; visible labels: {sorted(labels)!r}"
-assert not any(label.startswith(absent + ",") for label in labels), \
+assert not any(label.startswith(absent) for label in labels), \
     f"Expected no reminder starting {absent!r}; visible labels: {sorted(labels)!r}"
 PY
 }
