@@ -66,6 +66,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -1076,6 +1077,9 @@ public final class MainActivity extends Activity {
         menu.getMenu().add(0, 3, 3, "How it works");
         menu.getMenu().add(0, 4, 4, "Sync with web");
         menu.getMenu().add(0, 5, 5, "Sync now");
+        menu.getMenu().add(0, 7, 6, "Carry over overdue tasks")
+                .setCheckable(true)
+                .setChecked(carryOverReminders);
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 6:
@@ -1099,6 +1103,15 @@ public final class MainActivity extends Activity {
                     } else {
                         syncNow(true);
                     }
+                    return true;
+                case 7:
+                    carryOverReminders = !carryOverReminders;
+                    persistPrefs();
+                    scheduleTaskReminders();
+                    renderAll(true);
+                    showCheer(carryOverReminders
+                            ? "Overdue tasks now move to today"
+                            : "Overdue tasks keep their date");
                     return true;
                 default:
                     return false;
@@ -1554,6 +1567,9 @@ public final class MainActivity extends Activity {
     // ===================== rendering =====================
 
     private void renderAll(boolean animateReorder) {
+        // Every state change repaints through renderAll, so carrying here keeps "no active task
+        // shows an earlier day" true at every paint, the same idea as sortTasks below.
+        carryOverdueReminders();
         sortTasks();
         long now = System.currentTimeMillis();
         String listFilter = "All".equals(activeCat) ? null : activeCat;
@@ -1609,6 +1625,25 @@ public final class MainActivity extends Activity {
         scheduleReminderPriorityRefresh(now);
     }
 
+    private void carryOverdueReminders() {
+        if (!carryOverReminders) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        TimeZone zone = TimeZone.getDefault();
+        boolean changed = false;
+        for (TodoTask task : tasks) {
+            if (task.carryReminderToToday(now, zone)) {
+                task.updatedAt = nextMutationTimestamp();
+                changed = true;
+            }
+        }
+        if (changed) {
+            persistMutation();
+            scheduleTaskReminders();
+        }
+    }
+
     /** "WEDNESDAY, DECEMBER 9" in the device locale. */
     private String dateKicker(long now) {
         java.util.Locale locale = java.util.Locale.getDefault();
@@ -1623,7 +1658,9 @@ public final class MainActivity extends Activity {
             return;
         }
         long nextTransition = Long.MAX_VALUE;
+        boolean carriesAny = false;
         for (TodoTask task : tasks) {
+            carriesAny |= task.carriesReminder();
             if (task.completed || task.snoozed || task.reminderAt <= 0) {
                 continue;
             }
@@ -1631,6 +1668,17 @@ public final class MainActivity extends Activity {
             if (transition > renderedAt && transition < nextTransition) {
                 nextTransition = transition;
             }
+        }
+        if (carryOverReminders && carriesAny) {
+            // Repaint just after local midnight so the carry runs while the app stays open.
+            Calendar midnight = Calendar.getInstance();
+            midnight.setTimeInMillis(renderedAt);
+            midnight.add(Calendar.DAY_OF_MONTH, 1);
+            midnight.set(Calendar.HOUR_OF_DAY, 0);
+            midnight.set(Calendar.MINUTE, 0);
+            midnight.set(Calendar.SECOND, 0);
+            midnight.set(Calendar.MILLISECOND, 0);
+            nextTransition = Math.min(nextTransition, midnight.getTimeInMillis());
         }
         if (nextTransition != Long.MAX_VALUE) {
             handler.postDelayed(reminderPriorityRefresh,
@@ -3891,7 +3939,7 @@ public final class MainActivity extends Activity {
         if (repeats && draftReminderAt == 0) {
             draftRepeatUnit = TodoTask.REPEAT_NONE;
         }
-        if (TodoTask.shouldClearExpiredReminder(
+        if (!carryOverReminders && TodoTask.shouldClearExpiredReminder(
                 draftReminderAt, draftRepeatUnit, System.currentTimeMillis())) {
             draftReminderAt = 0;
         }
