@@ -15,11 +15,13 @@ public final class ReminderReceiver extends BroadcastReceiver {
     static final String EXTRA_TASK_ID = "task_id";
     static final String EXTRA_TASK_TITLE = "task_title";
     static final String EXTRA_TASK_SCORE = "task_score";
+    static final String EXTRA_CARRY_CLOCK = "carry_clock";
 
     private static final String CHANNEL_ID = "task_reminders";
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        ReminderScheduler.rearmCarried(context, intent);
         String id = intent.getStringExtra(EXTRA_TASK_ID);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)

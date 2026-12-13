@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
     private static final String KEY_THEME = "theme";
     private static final String KEY_HAND = "hand";
     private static final String KEY_ONBOARDED = "onboarded_v2";
+    private static final String KEY_CARRY_OVER = "carry_over_reminders";
     private static final String KEY_SYNC_BASE_URL = "sync_base_url";
     private static final String KEY_SYNC_ACCESS_CLIENT_ID = "access_client_id";
     private static final String KEY_SYNC_ACCESS_CLIENT_SECRET = "access_client_secret";
@@ -120,6 +121,7 @@ public final class MainActivity extends Activity {
     private PriorityPalette palette;
     private String theme = THEME_DAY;
     private String hand = HAND_RIGHT;
+    private boolean carryOverReminders;
     private String syncBaseUrl = "";
     private String syncAccessClientId = "";
     private String syncAccessClientSecret = "";
@@ -313,6 +315,7 @@ public final class MainActivity extends Activity {
             theme = THEME_DAY;
         }
         hand = prefs.getString(KEY_HAND, HAND_RIGHT);
+        carryOverReminders = prefs.getBoolean(KEY_CARRY_OVER, false);
         syncBaseUrl = prefs.getString(KEY_SYNC_BASE_URL, "");
         SharedPreferences syncCredentials = getSharedPreferences(
                 SYNC_CREDENTIAL_PREFS, MODE_PRIVATE);
@@ -325,6 +328,7 @@ public final class MainActivity extends Activity {
         getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_THEME, theme)
                 .putString(KEY_HAND, hand)
+                .putBoolean(KEY_CARRY_OVER, carryOverReminders)
                 .putString(KEY_SYNC_BASE_URL, syncBaseUrl)
                 .apply();
     }
@@ -2204,7 +2208,7 @@ public final class MainActivity extends Activity {
         ReminderScheduler.cancel(this, task);
         if (nextOccurrence != null) {
             tasks.add(nextOccurrence);
-            ReminderScheduler.schedule(this, nextOccurrence);
+            ReminderScheduler.schedule(this, nextOccurrence, carryOverReminders);
         }
         persistMutation();
         renderAll(true);
@@ -2240,7 +2244,7 @@ public final class MainActivity extends Activity {
             recordTaskTombstone(generatedTaskId, nextMutationTimestamp());
         }
         task.reopenAfterCompletion(nextMutationTimestamp());
-        ReminderScheduler.schedule(this, task);
+        ReminderScheduler.schedule(this, task, carryOverReminders);
         persistMutation();
         renderAll(true);
     }
@@ -3918,7 +3922,7 @@ public final class MainActivity extends Activity {
         if (isNew) {
             tasks.add(task);
         }
-        ReminderScheduler.schedule(this, task);
+        ReminderScheduler.schedule(this, task, carryOverReminders);
         persistMutation();
         Design.Haptic.CONFIRM.perform(root);
         closeSheet();
@@ -4378,7 +4382,7 @@ public final class MainActivity extends Activity {
 
     private void scheduleTaskReminders() {
         for (TodoTask task : tasks) {
-            ReminderScheduler.schedule(this, task);
+            ReminderScheduler.schedule(this, task, carryOverReminders);
         }
     }
 
