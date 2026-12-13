@@ -32,7 +32,7 @@ final class ReminderScheduler {
     static void rearmCarried(Context context, Intent fired) {
         long clock = fired.getLongExtra(ReminderReceiver.EXTRA_CARRY_CLOCK, 0);
         String id = fired.getStringExtra(ReminderReceiver.EXTRA_TASK_ID);
-        if (clock <= 0 || id == null) {
+        if (clock <= 0 || id == null || !stillCarries(context, id)) {
             return;
         }
         Intent intent = new Intent(context, ReminderReceiver.class);
@@ -46,6 +46,16 @@ final class ReminderScheduler {
         );
         setAlarm(context, TodoTask.nextDailyAt(clock, System.currentTimeMillis(), TimeZone.getDefault()),
                 pendingIntent);
+    }
+
+    /** The fired intent can outlive its task, so the saved task decides whether to ring again. */
+    private static boolean stillCarries(Context context, String taskId) {
+        for (TodoTask task : new TaskStore(context).load()) {
+            if (taskId.equals(task.id)) {
+                return task.carriesReminder();
+            }
+        }
+        return false;
     }
 
     private static void setAlarm(Context context, long fireAt, PendingIntent pendingIntent) {
