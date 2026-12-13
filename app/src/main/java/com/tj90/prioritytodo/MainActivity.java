@@ -2025,6 +2025,7 @@ public final class MainActivity extends Activity {
             restore.setOnClickListener(v -> {
                 task.snoozed = false;
                 task.updatedAt = nextMutationTimestamp();
+                ReminderScheduler.schedule(this, task, carryOverReminders);
                 persistMutation();
                 renderAll(true);
             });
@@ -2273,6 +2274,7 @@ public final class MainActivity extends Activity {
         }
         task.snoozed = true;
         task.updatedAt = nextMutationTimestamp();
+        ReminderScheduler.schedule(this, task, carryOverReminders);
         persistMutation();
         renderAll(true);
         showToast("Moved to Later", () -> undoLater(id));
@@ -2304,6 +2306,7 @@ public final class MainActivity extends Activity {
         }
         task.snoozed = false;
         task.updatedAt = nextMutationTimestamp();
+        ReminderScheduler.schedule(this, task, carryOverReminders);
         persistMutation();
         renderAll(true);
     }
