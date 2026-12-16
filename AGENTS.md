@@ -93,6 +93,14 @@ Do not change these constants, score math, or bucket thresholds unless the user 
   today, called at the top of `renderAll`. `ReminderScheduler` tags the alarm
   with `EXTRA_CARRY_CLOCK` so `ReminderReceiver` re-arms it daily, and an
   edit keeps a passed one-off reminder while the setting is on.
+- The reminder notification has buttons: `Mark completed` and `Snooze`, and
+  Snooze swaps them for `Later today` (`Next evening` after 18:00), `Tomorrow`
+  and `This weekend`. `ReminderAction` is the table of those actions and the
+  pure transition on `SyncState`; a snooze moves `reminderAt` only on the tap,
+  never sets `snoozed`, and keeps the repeat fields. `ReminderReceiver` is the
+  single writer: it saves, re-arms alarms and cancels the notification, then
+  tells a live `MainActivity`, which reloads from the store before any pending
+  gesture commit runs.
 - Keep Android and web reminder-aware ordering, calendar arithmetic,
   normalization, completion, Undo, and tombstone behavior aligned. Do not
   reintroduce automatic recurring rescheduling in `ReminderReceiver`.
