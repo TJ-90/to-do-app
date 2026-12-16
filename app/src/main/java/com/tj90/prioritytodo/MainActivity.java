@@ -1360,6 +1360,15 @@ public final class MainActivity extends Activity {
         }
         applyAuthoritativeSyncState(store.loadSyncState(), true);
         queueDebouncedSync();
+        if (sheetOpen && "edit".equals(sheetMode)) {
+            TodoTask editing = findTask(sheetEditId);
+            if (editing == null || editing.completed) {
+                closeSheet();
+            } else {
+                draftReminderAt = editing.reminderAt;
+                updateSheetDynamic();
+            }
+        }
     }
 
     private void applyAuthoritativeSyncState(SyncState state, boolean animateReorder) {
@@ -2271,6 +2280,7 @@ public final class MainActivity extends Activity {
             renderAll(false);
             return;
         }
+        ReminderReceiver.dismissNotification(this, id);
         long completedAt = System.currentTimeMillis();
         long mutationTimestamp = nextMutationTimestamp();
         TodoTask nextOccurrence = task.completeAndCreateNextOccurrence(completedAt, mutationTimestamp);
@@ -3985,6 +3995,9 @@ public final class MainActivity extends Activity {
         task.category = draftCategory;
         task.urgent = draftUrgent;
         task.quickTask = draftQuick;
+        if (task.reminderAt != draftReminderAt) {
+            ReminderReceiver.dismissNotification(this, task.id);
+        }
         task.reminderAt = draftReminderAt;
         task.reminderRepeatUnit = draftReminderAt > 0 ? draftRepeatUnit : TodoTask.REPEAT_NONE;
         task.reminderRepeatEvery = TodoTask.REPEAT_NONE.equals(task.reminderRepeatUnit)
@@ -4015,6 +4028,7 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete", (dialog, which) -> {
                     ReminderScheduler.cancel(this, task);
+                    ReminderReceiver.dismissNotification(this, task.id);
                     recordTaskTombstone(task.id, nextMutationTimestamp());
                     tasks.remove(task);
                     persistMutation();

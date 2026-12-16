@@ -67,10 +67,15 @@ public final class ReminderReceiver extends BroadcastReceiver {
         if (action != null) {
             apply(context, action, id);
         }
+        dismissNotification(context, id);
+    }
+
+    /** Takes down a posted reminder whose buttons would act on a task that changed in the app. */
+    static void dismissNotification(Context context, String taskId) {
         NotificationManager manager =
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) {
-            manager.cancel(id.hashCode());
+            manager.cancel(taskId.hashCode());
         }
     }
 

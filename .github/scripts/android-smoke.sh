@@ -1773,7 +1773,7 @@ print(f"{tomorrow.month}/{tomorrow.day}/{tomorrow:%y}")
 PY
 )"
 adb shell cmd statusbar expand-notifications
-sleep 2
+wait_for_ui window-notif-snoozed-shade "Notifications" 10
 assert_ui_absent window-notif-snoozed-shade "Snooze|Mark completed"
 adb shell cmd statusbar collapse
 wait_for_ui window-notif-snoozed-app "$notif_tomorrow" 10 prefix
@@ -1784,7 +1784,7 @@ wait_for_ui window-notif-done-shade "Mark completed" 70
 tap_ui_label /sdcard/window-notif-complete.xml "$SCREENSHOT_DIR/window-notif-complete.xml" "Mark completed"
 sleep 2
 adb shell cmd statusbar collapse
-sleep 2
+wait_for_ui window-notif-done-app "0 to go  ·  1 done" 10
 assert_ui_absent window-notif-done-app "Notif_done_task"
 adb shell "run-as com.tj90.prioritytodo cat shared_prefs/priority_todo_store.xml" > "$SCREENSHOT_DIR/notif-done-store.xml"
 grep -q 'completed&quot;:true' "$SCREENSHOT_DIR/notif-done-store.xml"
