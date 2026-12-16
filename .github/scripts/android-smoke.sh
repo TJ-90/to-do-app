@@ -1662,13 +1662,17 @@ adb shell "run-as com.tj90.prioritytodo sh -c 'cat > shared_prefs/priority_todo_
 adb shell run-as com.tj90.prioritytodo chmod 600 shared_prefs/priority_todo_store.xml shared_prefs/priority_todo_ui.xml
 adb shell am start -W -n com.tj90.prioritytodo/.MainActivity >/dev/null
 sleep 3
-adb exec-out screencap -p > "$SCREENSHOT_DIR/16b-list-rows.png"
-assert_ui_labels window-list-rows "Pay the rent" "Plan the week" "Book a dentist visit"
-
-# Row height = the smallest container holding both a task's completion circle and its title.
-# Two adjacent one-line rows give the one-line height; the wrapped-title row sits below them.
+# The hero and its large-font text fill this short screen, so scroll the list body up in steps
+# until two adjacent one-line rows sit fully above the floating dock.
+# Row height = the smallest container holding both a task's completion circle and its title,
+# measured from the UI dump at the emulator's real density (override if set, else physical).
 rows_density="$(adb shell wm density | tr -d '\r' | tail -n 1 | sed 's/[^0-9]//g')"
-python3 - "$SCREENSHOT_DIR/window-list-rows.xml" "$rows_density" "$SCREENSHOT_DIR/rows-heights.txt" <<'PY'
+rows_ready=0
+for attempt in 1 2 3 4 5; do
+  adb shell input swipe 360 1000 360 400 400
+  sleep 1
+  snapshot_ui window-list-rows
+  if python3 - "$SCREENSHOT_DIR/window-list-rows.xml" "$rows_density" "$SCREENSHOT_DIR/rows-heights.txt" <<'PY'
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -1677,34 +1681,48 @@ dump, density, output = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 root = ET.parse(dump).getroot()
 parents = {child: parent for parent in root.iter() for child in parent}
 
+def bounds(node):
+    return list(map(int, re.findall(r"\d+", node.attrib["bounds"])))
+
+dock_tops = [bounds(n)[1] for n in root.iter("node") if n.attrib.get("content-desc") == "Previous list"]
+assert dock_tops, "The list dock is not visible"
+limit = min(dock_tops) - 40
+
 def row_height_px(title):
-    best = None
     for node in root.iter("node"):
         if node.attrib.get("text") != title:
             continue
         parent = parents.get(node)
         while parent is not None:
             if any(n.attrib.get("class") == "android.widget.CheckBox" for n in parent.iter("node")):
-                x1, y1, x2, y2 = map(int, re.findall(r"\d+", parent.attrib["bounds"]))
-                best = y2 - y1
-                break
+                _, y1, _, y2 = bounds(parent)
+                return (y2 - y1) if y1 >= 0 and y2 <= limit else None
             parent = parents.get(parent)
-    return best
+    return None
 
 lines = []
 for title in ("Plan the week", "Book a dentist visit"):
     px = row_height_px(title)
-    assert px is not None, f"No row found for {title!r}"
+    if px is None:
+        raise SystemExit(1)
     lines.append(f"{title}: {px}px = {px * 160 / density:.1f}dp")
 with open(output, "w", encoding="utf-8") as destination:
     destination.write("\n".join(lines) + "\n")
 print("\n".join(lines))
 PY
+  then
+    rows_ready=1
+    break
+  fi
+done
+test "$rows_ready" = 1
+adb exec-out screencap -p > "$SCREENSHOT_DIR/16b-list-rows.png"
+assert_ui_labels window-list-rows "Plan the week" "Book a dentist visit"
 
-# The rest of the list sits below the fold on this short screen; scroll once for a second picture.
+# One more step shows the end of the list: the notes row and the last divider.
 adb shell input swipe 360 1000 360 400 400
 sleep 1
-adb exec-out screencap -p > "$SCREENSHOT_DIR/16c-list-rows-scrolled.png"
+adb exec-out screencap -p > "$SCREENSHOT_DIR/16c-list-rows-end.png"
 
 # Carry over overdue tasks: a reminder from 2023-11-14 shows its old date until the setting is on,
 # then shows today, and both the setting and the carried date survive a restart.
