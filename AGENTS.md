@@ -94,8 +94,9 @@ Do not change these constants, score math, or bucket thresholds unless the user 
   with `EXTRA_CARRY_CLOCK` so `ReminderReceiver` re-arms it daily, and an
   edit keeps a passed one-off reminder while the setting is on.
 - The reminder notification has buttons: `Mark completed` and `Snooze`, and
-  Snooze swaps them for `Later today` (`Next evening` after 18:00), `Tomorrow`
-  and `This weekend`. `ReminderAction` is the table of those actions and the
+  Snooze swaps them for `Evening` (the `Later today` preset), `Tomorrow` and
+  `Weekend`; keep those labels short, since three share a row and longer ones
+  truncate at 360dp. `ReminderAction` is the table of those actions and the
   pure transition on `SyncState`; a snooze moves `reminderAt` only on the tap,
   never sets `snoozed`, and keeps the repeat fields. `ReminderReceiver` is the
   single writer: it saves, re-arms alarms and cancels the notification, then

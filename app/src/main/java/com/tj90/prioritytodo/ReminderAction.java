@@ -5,9 +5,12 @@ import java.util.Calendar;
 /** What a reminder notification button does to saved state. No Android types, so it is unit-tested. */
 enum ReminderAction {
     COMPLETE("complete", "Mark completed", null),
-    LATER_TODAY("later_today", "Later today", "Later today"),
+    LATER_TODAY("later_today", "Evening", "Later today"),
     TOMORROW("tomorrow", "Tomorrow", "Tomorrow"),
-    WEEKEND("weekend", "This weekend", "Weekend");
+    WEEKEND("weekend", "Weekend", "Weekend");
+
+    /** Three buttons share one row; longer labels truncate at 360dp. */
+    static final int MAX_SNOOZE_LABEL_LENGTH = 9;
 
     final String key;
     final String label;
@@ -27,11 +30,6 @@ enum ReminderAction {
             }
         }
         return null;
-    }
-
-    /** The button text at {@code now}: "Later today" reads "Next evening" once 18:00 has passed. */
-    String labelAt(Calendar now) {
-        return preset == null ? label : TaskViews.presetLabel(now, preset, label);
     }
 
     /** The task that changed and the successor a recurring completion added, if any. */

@@ -1755,8 +1755,8 @@ wait_for_ui window-notif-face-one "Mark completed" 5
 adb exec-out screencap -p > "$SCREENSHOT_DIR/19-notification-actions.png"
 tap_ui_label /sdcard/window-notif-snooze.xml "$SCREENSHOT_DIR/window-notif-snooze.xml" "Snooze"
 wait_for_ui window-notif-face-two "Tomorrow" 10
-wait_for_ui window-notif-face-two "Later today|Next evening" 5
-wait_for_ui window-notif-face-two "This weekend" 5
+wait_for_ui window-notif-face-two "Evening" 5
+wait_for_ui window-notif-face-two "Weekend" 5
 adb exec-out screencap -p > "$SCREENSHOT_DIR/20-notification-snooze-choices.png"
 tap_ui_label /sdcard/window-notif-tomorrow.xml "$SCREENSHOT_DIR/window-notif-tomorrow.xml" "Tomorrow"
 sleep 2

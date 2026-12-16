@@ -139,10 +139,9 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 .setPriority(Notification.PRIORITY_HIGH);
         if (id != null) {
             if (snoozeChoices) {
-                Calendar now = Calendar.getInstance();
                 for (ReminderAction action : new ReminderAction[] {
                         ReminderAction.LATER_TODAY, ReminderAction.TOMORROW, ReminderAction.WEEKEND}) {
-                    addButton(context, builder, id, title, action.key, action.labelAt(now));
+                    addButton(context, builder, id, title, action.key, action.label);
                 }
             } else {
                 addButton(context, builder, id, title,

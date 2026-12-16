@@ -38,13 +38,6 @@ final class TaskViews {
         return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 
-    /** "Later today" reads "Next evening" when the preset lands on another day; others keep {@code label}. */
-    static String presetLabel(Calendar now, String preset, String label) {
-        Calendar target = reminderPreset(now, preset);
-        boolean otherDay = target.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR);
-        return "Later today".equals(preset) && otherDay ? "Next evening" : label;
-    }
-
     static Calendar reminderPreset(Calendar now, String label) {
         Calendar reminder = (Calendar) now.clone();
         reminder.set(Calendar.MINUTE, 0);

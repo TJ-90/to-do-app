@@ -174,12 +174,11 @@ public final class ReminderActionTest {
     }
 
     @Test
-    public void laterTodayButtonReadsNextEveningOnceTheEveningHasPassed() {
-        assertEquals("Later today", ReminderAction.LATER_TODAY.labelAt(now()));
-        assertEquals("Next evening",
-                ReminderAction.LATER_TODAY.labelAt(at(2025, Calendar.JANUARY, 15, 19)));
-        assertEquals("Tomorrow", ReminderAction.TOMORROW.labelAt(at(2025, Calendar.JANUARY, 15, 19)));
-        assertEquals("This weekend", ReminderAction.WEEKEND.labelAt(now()));
-        assertEquals("Mark completed", ReminderAction.COMPLETE.labelAt(now()));
+    public void snoozeLabelsFitThreeButtonsInOneRow() {
+        for (ReminderAction action : ReminderAction.values()) {
+            if (action.preset != null) {
+                assertTrue(action.label, action.label.length() <= ReminderAction.MAX_SNOOZE_LABEL_LENGTH);
+            }
+        }
     }
 }
