@@ -1676,6 +1676,119 @@ adb shell am start -W -n com.tj90.prioritytodo/.MainActivity >/dev/null
 sleep 3
 assert_reminder_dates window-carry-restart "$carry_today" "$carry_old_date"
 
+# Reminder notification buttons: complete or snooze from the shade, no app screen involved.
+# The app stays running, so a changed list proves the open Activity reloaded the store.
+# ui_has <dump> <alternatives separated by |> [prefix]: succeeds when a visible text or
+# content description equals (or with prefix, starts with) one alternative, ignoring case.
+ui_has() {
+  python3 - "$@" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+path, alternatives, *mode = sys.argv[1:]
+wanted = [alternative.casefold() for alternative in alternatives.split("|")]
+labels = {value.casefold() for node in ET.parse(path).getroot().iter("node")
+          for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")) if value}
+if mode:
+    found = any(label.startswith(item) for label in labels for item in wanted)
+else:
+    found = any(item in labels for item in wanted)
+sys.exit(0 if found else 1)
+PY
+}
+
+# wait_for_ui <snapshot name> <alternatives> <seconds> [prefix]: polls fresh dumps, then fails
+# with every visible label so the CI log shows what the shade really held.
+wait_for_ui() {
+  waited=0
+  while [ "$waited" -lt "$3" ]; do
+    snapshot_ui "$1"
+    if ui_has "$SCREENSHOT_DIR/$1.xml" "$2" ${4:+prefix}; then
+      return 0
+    fi
+    waited=$((waited + 1))
+    sleep 1
+  done
+  assert_ui_labels "$1" "$2"
+}
+
+assert_ui_absent() {
+  snapshot_ui "$1"
+  if ui_has "$SCREENSHOT_DIR/$1.xml" "$2"; then
+    echo "Expected no UI label matching $2 in $1" >&2
+    exit 1
+  fi
+}
+
+# seed_notification_task <id> <title> <reminder epoch ms>: a fresh install holding one task.
+seed_notification_task() {
+  adb shell am force-stop com.tj90.prioritytodo
+  adb shell pm clear com.tj90.prioritytodo >/dev/null
+  cat > /tmp/priority-todo-notif-prefs.xml <<EOF
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="tasks">[{&quot;id&quot;:&quot;$1&quot;,&quot;title&quot;:&quot;$2&quot;,&quot;notes&quot;:&quot;&quot;,&quot;impact&quot;:&quot;H&quot;,&quot;effort&quot;:&quot;M&quot;,&quot;dependency&quot;:&quot;None&quot;,&quot;category&quot;:null,&quot;urgent&quot;:false,&quot;quickTask&quot;:false,&quot;snoozed&quot;:false,&quot;recurringMit&quot;:false,&quot;completed&quot;:false,&quot;createdAt&quot;:1700000000000,&quot;updatedAt&quot;:1700000000000,&quot;reminderAt&quot;:$3,&quot;reminderRepeatUnit&quot;:&quot;none&quot;,&quot;reminderRepeatEvery&quot;:1}]</string>
+    <string name="categories">[]</string>
+</map>
+EOF
+  adb shell run-as com.tj90.prioritytodo mkdir -p shared_prefs
+  adb shell "run-as com.tj90.prioritytodo sh -c 'cat > shared_prefs/priority_todo_store.xml'" \
+    < /tmp/priority-todo-notif-prefs.xml
+  adb shell "run-as com.tj90.prioritytodo sh -c 'cat > shared_prefs/priority_todo_ui.xml'" \
+    < /tmp/priority-todo-carry-ui.xml
+  adb shell run-as com.tj90.prioritytodo chmod 600 shared_prefs/priority_todo_store.xml shared_prefs/priority_todo_ui.xml
+}
+
+# start_with_reminder_soon <id> <title>: the alarm is armed when the app starts, so seed a
+# reminder 30 seconds ahead on the device's own clock and start at once.
+start_with_reminder_soon() {
+  device_now_s="$(adb shell date +%s | tr -d '\r')"
+  seed_notification_task "$1" "$2" "$(( (device_now_s + 30) * 1000 ))"
+  adb shell am start -W -n com.tj90.prioritytodo/.MainActivity >/dev/null
+  sleep 2
+  adb shell cmd statusbar expand-notifications
+}
+
+start_with_reminder_soon ci-notif-snooze Notif_snooze_task
+wait_for_ui window-notif-face-one "Snooze" 70
+wait_for_ui window-notif-face-one "Mark completed" 5
+adb exec-out screencap -p > "$SCREENSHOT_DIR/19-notification-actions.png"
+tap_ui_label /sdcard/window-notif-snooze.xml "$SCREENSHOT_DIR/window-notif-snooze.xml" "Snooze"
+wait_for_ui window-notif-face-two "Tomorrow" 10
+wait_for_ui window-notif-face-two "Later today|Next evening" 5
+wait_for_ui window-notif-face-two "This weekend" 5
+adb exec-out screencap -p > "$SCREENSHOT_DIR/20-notification-snooze-choices.png"
+tap_ui_label /sdcard/window-notif-tomorrow.xml "$SCREENSHOT_DIR/window-notif-tomorrow.xml" "Tomorrow"
+sleep 2
+device_seconds="$(adb shell date +%s | tr -d '\r')"
+device_offset="$(adb shell date +%z | tr -d '\r')"
+notif_tomorrow="$(python3 - "$device_seconds" "$device_offset" <<'PY'
+import sys
+from datetime import datetime, timedelta, timezone
+
+seconds, offset = int(sys.argv[1]), sys.argv[2]
+zone = timezone(timedelta(hours=int(offset[:3]), minutes=int(offset[0] + offset[3:5])))
+tomorrow = datetime.fromtimestamp(seconds, zone) + timedelta(days=1)
+print(f"{tomorrow.month}/{tomorrow.day}/{tomorrow:%y}")
+PY
+)"
+adb shell cmd statusbar expand-notifications
+sleep 2
+assert_ui_absent window-notif-snoozed-shade "Snooze|Mark completed"
+adb shell cmd statusbar collapse
+wait_for_ui window-notif-snoozed-app "$notif_tomorrow" 10 prefix
+assert_ui_labels window-notif-snoozed-app "Notif_snooze_task"
+
+start_with_reminder_soon ci-notif-done Notif_done_task
+wait_for_ui window-notif-done-shade "Mark completed" 70
+tap_ui_label /sdcard/window-notif-complete.xml "$SCREENSHOT_DIR/window-notif-complete.xml" "Mark completed"
+sleep 2
+adb shell cmd statusbar collapse
+sleep 2
+assert_ui_absent window-notif-done-app "Notif_done_task"
+adb shell "run-as com.tj90.prioritytodo cat shared_prefs/priority_todo_store.xml" > "$SCREENSHOT_DIR/notif-done-store.xml"
+grep -q 'completed&quot;:true' "$SCREENSHOT_DIR/notif-done-store.xml"
+
 adb shell settings put system font_scale 1.0 || true
 adb shell wm size reset || true
 adb shell wm density reset || true
