@@ -984,11 +984,7 @@ public final class MainActivity extends Activity {
             String preset = presets[i];
             Calendar target = TaskViews.reminderPreset(Calendar.getInstance(), preset);
             boolean chosen = draftReminderAt == target.getTimeInMillis();
-            String presetLabel = preset;
-            if ("Later today".equals(preset)
-                    && target.get(Calendar.DAY_OF_YEAR) != Calendar.getInstance().get(Calendar.DAY_OF_YEAR)) {
-                presetLabel = "Next evening";
-            }
+            String presetLabel = TaskViews.presetLabel(Calendar.getInstance(), preset, preset);
             String time = android.text.format.DateFormat.getTimeFormat(this).format(target.getTime());
             if ("Weekend".equals(preset)) {
                 time = new java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
