@@ -76,13 +76,13 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
-    private static final String UI_PREFS = "priority_todo_ui";
+    static final String UI_PREFS ="priority_todo_ui";
     private static final String SYNC_CREDENTIAL_PREFS = "priority_todo_sync_credentials";
     private static final String LEGACY_NIGHT_MODE = "night_mode";
     private static final String KEY_THEME = "theme";
     private static final String KEY_HAND = "hand";
     private static final String KEY_ONBOARDED = "onboarded_v2";
-    private static final String KEY_CARRY_OVER = "carry_over_reminders";
+    static final String KEY_CARRY_OVER ="carry_over_reminders";
     private static final String KEY_SYNC_BASE_URL = "sync_base_url";
     private static final String KEY_SYNC_ACCESS_CLIENT_ID = "access_client_id";
     private static final String KEY_SYNC_ACCESS_CLIENT_SECRET = "access_client_secret";
@@ -116,6 +116,7 @@ public final class MainActivity extends Activity {
     private final List<SyncState.CategoryState> categoryStates = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable debouncedSync = () -> syncNow(false);
+    private final Runnable notificationActionListener = this::reloadAfterNotificationAction;
     private final Runnable reminderPriorityRefresh = () -> renderAll(true);
 
     private TaskStore store;
@@ -260,6 +261,7 @@ public final class MainActivity extends Activity {
         buildChrome();
         renderAll(false);
         maybeShowOnboarding();
+        ReminderReceiver.setStoreChangedListener(notificationActionListener);
     }
 
     @Override
@@ -283,6 +285,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        ReminderReceiver.clearStoreChangedListener(notificationActionListener);
         unregisterSheetBack();
         handler.removeCallbacks(debouncedSync);
         handler.removeCallbacks(reminderPriorityRefresh);
@@ -1227,6 +1230,10 @@ public final class MainActivity extends Activity {
             return;
         }
         store.saveSyncState(currentSyncState());
+        queueDebouncedSync();
+    }
+
+    private void queueDebouncedSync() {
         if (!syncBaseUrl.isEmpty()) {
             handler.removeCallbacks(debouncedSync);
             handler.postDelayed(debouncedSync, 180);
@@ -1293,7 +1300,7 @@ public final class MainActivity extends Activity {
             queueFreshEndpointSync();
         } else if (SyncClient.responseMatchesRequest(
                 requestedRevision, store.revision(), requestedBaseUrl, syncBaseUrl)) {
-            applyAuthoritativeSyncState(response);
+            applyAuthoritativeSyncState(response, false);
             if (manual) {
                 showCheer("Synced");
             }
@@ -1338,7 +1345,20 @@ public final class MainActivity extends Activity {
         return currentSyncState().nextMutationTimestamp(System.currentTimeMillis());
     }
 
-    private void applyAuthoritativeSyncState(SyncState state) {
+    /**
+     * A notification button changed the store behind this Activity. Reload before any pending
+     * gesture commit runs: commits replay by task id, and saving this stale memory first would
+     * overwrite the button's change.
+     */
+    private void reloadAfterNotificationAction() {
+        if (destroyed) {
+            return;
+        }
+        applyAuthoritativeSyncState(store.loadSyncState(), true);
+        queueDebouncedSync();
+    }
+
+    private void applyAuthoritativeSyncState(SyncState state, boolean animateReorder) {
         if (currentSyncState().hasSameWireState(state)) {
             scheduleTaskReminders();
             return;
@@ -1358,7 +1378,7 @@ public final class MainActivity extends Activity {
         }
         store.saveSyncState(currentSyncState());
         scheduleTaskReminders();
-        renderAll(false);
+        renderAll(animateReorder);
     }
 
     private void addActZone() {
