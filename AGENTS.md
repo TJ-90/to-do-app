@@ -116,6 +116,7 @@ Do not change these constants, score math, or bucket thresholds unless the user 
 - Three-way theme: Day / Night / Auto (system).
 - Handedness toggle mirrors the FAB position and swipe-to-complete direction.
 - Primary interactions: tap the row circle to complete, swipe toward the thumb to complete, swipe away to send to Later, long-press a row to edit.
+- List row rhythm (`buildRow`, also Later rows): 12dp vertical padding, 72dp minimum height, 6dp from title to details, 8dp before expanded notes, divider inset to the title start. Keep these when changing rows; the smoke script asserts one-line rows stay at least 72dp.
 - Single screen, no bottom tab bar. Top zone: app bar, `Today` header, and the
   `YOUR #1 RIGHT NOW` hero. The hero is always the global MIT across every list
   (with its own completion ring) and is not repeated in the list below it.

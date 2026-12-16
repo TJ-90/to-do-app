@@ -1706,6 +1706,13 @@ for title in ("Plan the week", "Book a dentist visit"):
     if px is None:
         raise SystemExit(1)
     lines.append(f"{title}: {px}px = {px * 160 / density:.1f}dp")
+    # One-line rows must keep 72dp so row spacing cannot silently shrink back.
+    assert px * 160 / density >= 72 - 0.5, f"{title!r} row is {px * 160 / density:.1f}dp, expected at least 72dp"
+# Rows with a second line of content, reported when they are fully visible in this step.
+for title in ("Renew the car insurance", "Sort the garage shelves"):
+    px = row_height_px(title)
+    if px is not None:
+        lines.append(f"{title} (with details line): {px}px = {px * 160 / density:.1f}dp")
 with open(output, "w", encoding="utf-8") as destination:
     destination.write("\n".join(lines) + "\n")
 print("\n".join(lines))

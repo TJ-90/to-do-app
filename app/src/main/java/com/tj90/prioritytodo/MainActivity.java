@@ -1979,6 +1979,11 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // Row rhythm: 12dp above and below the content, 72dp minimum, 6dp from title to details.
+    // The divider starts under the title, so it is inset by the left padding plus the circle target.
+    private static final int ROW_PAD_START_DP = 4;
+    private static final int ROW_TARGET_DP = 48;
+
     private FrameLayout buildRow(TodoTask task, int position, boolean last) {
         int tier = task.snoozed ? palette.later : rankColor(task, position);
 
@@ -1993,11 +1998,11 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         LinearLayout fg = horizontal();
-        fg.setPadding(dp(2), dp(7), dp(14), dp(7));
-        fg.setMinimumHeight(dp(60));
+        fg.setPadding(dp(ROW_PAD_START_DP), dp(12), dp(16), dp(12));
+        fg.setMinimumHeight(dp(72));
         fg.setBackgroundColor(palette.surface);
         boolean rowExpanded = isTaskExpanded("row", task.id);
-        LinearLayout.LayoutParams targetParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        LinearLayout.LayoutParams targetParams = new LinearLayout.LayoutParams(dp(ROW_TARGET_DP), dp(ROW_TARGET_DP));
         targetParams.gravity = rowExpanded ? Gravity.TOP : Gravity.CENTER_VERTICAL;
         fg.addView(completionTarget(task, tier, 20), targetParams);
 
@@ -2037,13 +2042,13 @@ public final class MainActivity extends Activity {
                 notes.setEllipsize(TextUtils.TruncateAt.END);
                 meta.addView(notes, weight(1, 0, 0, 0, 0));
             }
-            copy.addView(meta, matchWrap(0, 3, 0, 0));
+            copy.addView(meta, matchWrap(0, 6, 0, 0));
         }
         if (hasNotes && rowExpanded) {
             TextView notes = text(task.notes, Design.Type.FOOTNOTE, palette.sub);
             notes.setMaxLines(6);
             notes.setEllipsize(TextUtils.TruncateAt.END);
-            copy.addView(notes, matchWrap(0, 6, 0, 0));
+            copy.addView(notes, matchWrap(0, 8, 0, 0));
         }
         fg.addView(copy, weight(1, 0, 0, 0, 0));
         if (task.snoozed) {
@@ -2070,7 +2075,7 @@ public final class MainActivity extends Activity {
             FrameLayout.LayoutParams divParams = new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
             divParams.gravity = Gravity.BOTTOM;
-            divParams.leftMargin = dp(50);
+            divParams.leftMargin = dp(ROW_PAD_START_DP + ROW_TARGET_DP);
             wrap.addView(divider, divParams);
         }
 
