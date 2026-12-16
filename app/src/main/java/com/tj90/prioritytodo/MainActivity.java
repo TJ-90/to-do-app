@@ -76,13 +76,13 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
-    static final String UI_PREFS ="priority_todo_ui";
+    static final String UI_PREFS = "priority_todo_ui";
     private static final String SYNC_CREDENTIAL_PREFS = "priority_todo_sync_credentials";
     private static final String LEGACY_NIGHT_MODE = "night_mode";
     private static final String KEY_THEME = "theme";
     private static final String KEY_HAND = "hand";
     private static final String KEY_ONBOARDED = "onboarded_v2";
-    static final String KEY_CARRY_OVER ="carry_over_reminders";
+    static final String KEY_CARRY_OVER = "carry_over_reminders";
     private static final String KEY_SYNC_BASE_URL = "sync_base_url";
     private static final String KEY_SYNC_ACCESS_CLIENT_ID = "access_client_id";
     private static final String KEY_SYNC_ACCESS_CLIENT_SECRET = "access_client_secret";
