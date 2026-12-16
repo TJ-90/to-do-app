@@ -1358,13 +1358,18 @@ public final class MainActivity extends Activity {
         if (destroyed) {
             return;
         }
+        boolean editingTask = sheetOpen && "edit".equals(sheetMode);
+        TodoTask stale = editingTask ? findTask(sheetEditId) : null;
+        long reminderBefore = stale == null ? 0 : stale.reminderAt;
         applyAuthoritativeSyncState(store.loadSyncState(), true);
         queueDebouncedSync();
-        if (sheetOpen && "edit".equals(sheetMode)) {
+        if (editingTask) {
             TodoTask editing = findTask(sheetEditId);
             if (editing == null || editing.completed) {
                 closeSheet();
-            } else {
+            } else if (editing.reminderAt != reminderBefore) {
+                // Only a snooze of this task moves its saved reminder; a button on another
+                // task must not undo a reminder the user is still choosing in the sheet.
                 draftReminderAt = editing.reminderAt;
                 updateSheetDynamic();
             }
