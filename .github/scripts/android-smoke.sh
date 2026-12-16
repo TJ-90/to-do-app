@@ -1610,6 +1610,102 @@ tap_ui_label /sdcard/window-theme-auto.xml "$SCREENSHOT_DIR/window-theme-auto.xm
 sleep 1
 capture_palette 16-restored-day day
 
+# Task rows: a seeded list with title-only, reminder, wrapped-title, overdue and details rows.
+# 16b-list-rows.png is the picture of the list screen. The measured row heights land in
+# rows-heights.txt so row spacing is a number, not an impression.
+adb shell am force-stop com.tj90.prioritytodo
+adb shell pm clear com.tj90.prioritytodo >/dev/null
+rows_future_ms="$(( ($(date +%s) + 172800) * 1000 ))"
+python3 - "$rows_future_ms" > /tmp/priority-todo-rows-prefs.xml <<'PY'
+import json
+import sys
+from xml.sax.saxutils import quoteattr
+
+future_ms = int(sys.argv[1])
+
+def task(task_id, title, impact, effort, category=None, notes="", reminder_at=0):
+    return {
+        "id": task_id, "title": title, "notes": notes, "impact": impact, "effort": effort,
+        "dependency": "None", "category": category, "urgent": False, "quickTask": False,
+        "snoozed": False, "recurringMit": False, "completed": False,
+        "createdAt": 1700000000000, "updatedAt": 1700000000000, "reminderAt": reminder_at,
+        "reminderRepeatUnit": "none", "reminderRepeatEvery": 1,
+    }
+
+# Scores (impact / effort) put these in this order: the first is the hero, the rest are rows.
+tasks = [
+    task("ci-rows-hero", "Pay the rent", "H", "L"),
+    task("ci-rows-a", "Plan the week", "M", "L"),
+    task("ci-rows-b", "Book a dentist visit", "H", "M"),
+    task("ci-rows-long", "Prepare the quarterly planning review and send it to every team lead before Friday",
+         "H", "H", category="Work", reminder_at=1699963200000),
+    task("ci-rows-reminder", "Renew the car insurance", "M", "M", category="Home", reminder_at=future_ms),
+    task("ci-rows-notes", "Sort the garage shelves", "L", "M", notes="Boxes by the door go first"),
+]
+print("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>")
+print("<map>")
+print("    <string name=\"tasks\">" + quoteattr(json.dumps(tasks))[1:-1] + "</string>")
+print("    <string name=\"categories\">" + quoteattr(json.dumps(["Work", "Home"]))[1:-1] + "</string>")
+print("</map>")
+PY
+adb shell run-as com.tj90.prioritytodo mkdir -p shared_prefs
+adb shell "run-as com.tj90.prioritytodo sh -c 'cat > shared_prefs/priority_todo_store.xml'" \
+  < /tmp/priority-todo-rows-prefs.xml
+cat > /tmp/priority-todo-rows-ui.xml <<'EOF'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="onboarded_v2" value="true" />
+</map>
+EOF
+adb shell "run-as com.tj90.prioritytodo sh -c 'cat > shared_prefs/priority_todo_ui.xml'" \
+  < /tmp/priority-todo-rows-ui.xml
+adb shell run-as com.tj90.prioritytodo chmod 600 shared_prefs/priority_todo_store.xml shared_prefs/priority_todo_ui.xml
+adb shell am start -W -n com.tj90.prioritytodo/.MainActivity >/dev/null
+sleep 3
+adb exec-out screencap -p > "$SCREENSHOT_DIR/16b-list-rows.png"
+assert_ui_labels window-list-rows "Pay the rent" "Plan the week" "Book a dentist visit"
+
+# Row height = the smallest container holding both a task's completion circle and its title.
+# Two adjacent one-line rows give the one-line height; the wrapped-title row sits below them.
+rows_density="$(adb shell wm density | tr -d '\r' | tail -n 1 | sed 's/[^0-9]//g')"
+python3 - "$SCREENSHOT_DIR/window-list-rows.xml" "$rows_density" "$SCREENSHOT_DIR/rows-heights.txt" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+dump, density, output = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+root = ET.parse(dump).getroot()
+parents = {child: parent for parent in root.iter() for child in parent}
+
+def row_height_px(title):
+    best = None
+    for node in root.iter("node"):
+        if node.attrib.get("text") != title:
+            continue
+        parent = parents.get(node)
+        while parent is not None:
+            if any(n.attrib.get("class") == "android.widget.CheckBox" for n in parent.iter("node")):
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", parent.attrib["bounds"]))
+                best = y2 - y1
+                break
+            parent = parents.get(parent)
+    return best
+
+lines = []
+for title in ("Plan the week", "Book a dentist visit"):
+    px = row_height_px(title)
+    assert px is not None, f"No row found for {title!r}"
+    lines.append(f"{title}: {px}px = {px * 160 / density:.1f}dp")
+with open(output, "w", encoding="utf-8") as destination:
+    destination.write("\n".join(lines) + "\n")
+print("\n".join(lines))
+PY
+
+# The rest of the list sits below the fold on this short screen; scroll once for a second picture.
+adb shell input swipe 360 1000 360 400 400
+sleep 1
+adb exec-out screencap -p > "$SCREENSHOT_DIR/16c-list-rows-scrolled.png"
+
 # Carry over overdue tasks: a reminder from 2023-11-14 shows its old date until the setting is on,
 # then shows today, and both the setting and the carried date survive a restart.
 adb shell am force-stop com.tj90.prioritytodo
